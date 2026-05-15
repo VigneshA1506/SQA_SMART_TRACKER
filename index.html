@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SQA-Smart Tracker</title>
+
+<!-- Firebase Compat SDK (works with file:// protocol — no ES modules) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyATxKTNcN2OPL5OqAjkSXECv8kDD5eozKE",
+    authDomain: "smart-tracker-6c749.firebaseapp.com",
+    projectId: "smart-tracker-6c749",
+    storageBucket: "smart-tracker-6c749.firebasestorage.app",
+    messagingSenderId: "855169682938",
+    appId: "1:855169682938:web:585310ef04444a99262843"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+
+  async function dbGetAll(colName) {
+    const snap = await db.collection(colName).get();
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  }
+  async function dbAdd(colName, data) {
+    const copy = { ...data };
+    delete copy.id;
+    const docRef = await db.collection(colName).add(copy);
+    return { id: docRef.id, ...copy };
+  }
+  async function dbPut(colName, data) {
+    const { id, ...rest } = data;
+    await db.collection(colName).doc(String(id)).set(rest);
+    return data;
+  }
+  async function dbDelete(colName, id) {
+    await db.collection(colName).doc(String(id)).delete();
+  }
+  async function dbClear(colName) {
+    const snap = await db.collection(colName).get();
+    const batch = db.batch();
+    snap.docs.forEach(d => batch.delete(d.ref));
+    await batch.commit();
+  }
+</script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+:root{
+  --bg:#f0f4f8;--sidebar:#0a0f1e;--sidebar-text:#8892a4;--sidebar-active:#6366f1;
+  --card:#ffffff;--card2:#f8fafc;--text:#0f172a;--text2:#64748b;--border:#e2e8f0;
+  --accent:#6366f1;--accent2:#8b5cf6;--green:#10b981;--yellow:#f59e0b;
+  --red:#ef4444;--orange:#f97316;--purple:#8b5cf6;--pink:#ec4899;--teal:#14b8a6;
+  --shadow:0 2px 16px rgba(0,0,0,.08);--radius:16px;
+  --glass:rgba(255,255,255,0.85);--glass-border:rgba(255,255,255,0.6);
+}
+.dark{
+  --bg:#060b18;--sidebar:#030712;--card:#0d1526;--card2:#0a1020;
+  --text:#e2e8f0;--text2:#94a3b8;--border:#1a2840;--shadow:0 2px 24px rgba(0,0,0,.6);
+  --glass:rgba(13,21,38,0.9);--glass-border:rgba(255,255,255,0.08);
+}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',system-ui,sans-serif;}
+body{background:var(--bg);color:var(--text);min-height:100vh;display:flex;transition:background .3s,color .3s;}
+
+/* ===== FIREBASE LOADING SCREEN ===== */
+#firebase-loading{
+  position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#0f0c29,#1a0533,#0d1b4b);
+  flex-direction:column;gap:24px;
+}
+.fl-logo{
+  width:80px;height:80px;border-radius:22px;
+  background:linear-gradient(135deg,#6366f1,#8b5cf6,#ec4899);
+  display:flex;align-items:center;justify-content:center;font-size:36px;
+  box-shadow:0 0 60px rgba(99,102,241,.7);
+  animation:logoPulse 2s ease-in-out infinite;
+}
+@keyframes logoPulse{
+  0%,100%{box-shadow:0 0 60px rgba(99,102,241,.7);}
+  50%{box-shadow:0 0 100px rgba(236,72,153,.9);}
+}
+.fl-text{color:#fff;font-size:18px;font-weight:800;letter-spacing:-.3px;}
+.fl-sub{color:#64748b;font-size:13px;}
+.fl-spinner{
+  width:40px;height:40px;border:3px solid rgba(99,102,241,.2);
+  border-top-color:#6366f1;border-radius:50%;
+  animation:spin 1s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ===== SIDEBAR ===== */
+#sidebar{
+  width:256px;min-height:100vh;background:var(--sidebar);display:flex;flex-direction:column;
+  position:fixed;left:0;top:0;z-index:100;transition:.3s;
+  box-shadow:4px 0 30px rgba(0,0,0,.3);
+  border-right:1px solid rgba(255,255,255,.04);
+}
+.sidebar-logo{padding:24px 20px;border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:14px;}
+.logo-icon{width:44px;height:44px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 0 24px rgba(99,102,241,.5);flex-shrink:0;}
+.sidebar-logo span{color:#fff;font-weight:700;font-size:13px;line-height:1.4;letter-spacing:.2px;}
+.sidebar-nav{flex:1;padding:12px 0;overflow-y:auto;}
+.nav-group-label{font-size:9.5px;font-weight:700;color:#3d4f6b;text-transform:uppercase;letter-spacing:1.2px;padding:16px 20px 6px;}
+.nav-item{display:flex;align-items:center;gap:11px;padding:11px 20px;cursor:pointer;color:var(--sidebar-text);transition:all .2s;border-left:3px solid transparent;font-size:13px;font-weight:500;position:relative;margin:1px 0;}
+.nav-item:hover{color:#cbd5e1;background:rgba(255,255,255,.04);}
+.nav-item.active{color:#fff;border-left-color:var(--sidebar-active);background:linear-gradient(90deg,rgba(99,102,241,.15),transparent);}
+.nav-icon{font-size:16px;width:22px;text-align:center;opacity:.9;}
+.nav-badge{margin-left:auto;background:rgba(99,102,241,.25);color:#818cf8;font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;}
+.nav-item.active .nav-badge{background:rgba(255,255,255,.2);color:#fff;}
+.sidebar-footer{padding:14px 16px;border-top:1px solid rgba(255,255,255,.06);}
+.sidebar-user-info{padding:12px 14px;background:rgba(255,255,255,.05);border-radius:12px;margin-bottom:8px;border:1px solid rgba(255,255,255,.06);}
+.sidebar-user-info .su-name{color:#e2e8f0;font-size:13px;font-weight:700;}
+.sidebar-user-info .su-role{color:#475569;font-size:11px;margin-top:2px;}
+
+/* ===== MAIN ===== */
+#main{margin-left:256px;flex:1;display:flex;flex-direction:column;min-height:100vh;}
+#topbar{height:64px;background:var(--glass);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 28px;gap:12px;position:sticky;top:0;z-index:50;box-shadow:0 1px 20px rgba(0,0,0,.06);}
+#topbar h2{flex:1;font-size:15px;font-weight:700;display:flex;align-items:center;gap:10px;}
+.tb-btn{padding:8px 16px;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:10px;cursor:pointer;font-size:12px;transition:.2s;display:flex;align-items:center;gap:7px;font-weight:600;}
+.tb-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent);transform:translateY(-1px);}
+#clock{font-size:11px;color:var(--text2);font-weight:600;white-space:nowrap;letter-spacing:.3px;}
+#content{flex:1;padding:28px;overflow-y:auto;}
+
+/* ===== PAGES ===== */
+.tab-page{display:none;animation:fadeUp .35s ease;}
+.tab-page.active{display:block;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+/* ===== LOGOUT CONFIRMATION MODAL ===== */
+#logout-confirm-overlay{
+  position:fixed;inset:0;z-index:99999;display:none;
+  align-items:center;justify-content:center;
+  background:rgba(0,0,0,.75);backdrop-filter:blur(10px);
+}
+#logout-confirm-overlay.open{display:flex;}
+.logout-confirm-box{
+  background:linear-gradient(145deg,#0d1526,#111827);
+  border:1.5px solid rgba(239,68,68,.3);border-radius:24px;
+  padding:40px 36px;max-width:420px;width:90%;
+  box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 60px rgba(239,68,68,.15);
+  text-align:center;animation:fadeUp .3s ease;
+}
+.lcb-icon{font-size:52px;margin-bottom:16px;filter:drop-shadow(0 0 16px rgba(239,68,68,.6));}
+.lcb-title{color:#fff;font-size:20px;font-weight:900;margin-bottom:8px;}
+.lcb-sub{color:#94a3b8;font-size:13px;margin-bottom:28px;line-height:1.6;}
+.lcb-user{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  border-radius:12px;padding:8px 16px;margin-bottom:24px;
+}
+.lcb-user span{color:#e2e8f0;font-size:13px;font-weight:700;}
+.lcb-user small{color:#64748b;font-size:11px;}
+.lcb-btns{display:flex;gap:12px;justify-content:center;}
+.lcb-btn-cancel{
+  flex:1;padding:13px;background:rgba(255,255,255,.08);
+  color:#94a3b8;border:1.5px solid rgba(255,255,255,.12);
+  border-radius:12px;cursor:pointer;font-size:14px;font-weight:700;
+  font-family:inherit;transition:.2s;
+}
+.lcb-btn-cancel:hover{background:rgba(255,255,255,.14);color:#e2e8f0;}
+.lcb-btn-logout{
+  flex:1;padding:13px;
+  background:linear-gradient(135deg,#ef4444,#dc2626);
+  color:#fff;border:none;border-radius:12px;cursor:pointer;
+  font-size:14px;font-weight:800;font-family:inherit;transition:.2s;
+  box-shadow:0 6px 24px rgba(239,68,68,.4);
+}
+.lcb-btn-logout:hover{opacity:.9;transform:translateY(-2px);box-shadow:0 10px 30px rgba(239,68,68,.5);}
+.lcb-btn-logout:active{transform:translateY(0);}
+/* Divider */
+.lcb-divider{
+  display:flex;align-items:center;gap:12px;margin-bottom:24px;
+}
+.lcb-divider::before,.lcb-divider::after{
+  content:'';flex:1;height:1px;background:rgba(255,255,255,.08);
+}
+.lcb-divider span{color:#475569;font-size:11px;font-weight:600;white-space:nowrap;}
+
+/* ===== ULTRA 3D HOLOGRAPHIC STAT CARDS ===== */
+.stat3d-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:22px;margin-bottom:32px;perspective:1600px;}
+.stat3d-card{position:relative;border-radius:24px;padding:28px 22px 24px;cursor:pointer;transform-style:preserve-3d;transition:transform .1s ease,box-shadow .1s ease;overflow:hidden;min-height:178px;}
+.stat3d-card::before{content:'';position:absolute;inset:0;border-radius:24px;background:linear-gradient(135deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.04) 55%,rgba(0,0,0,.06) 100%);pointer-events:none;z-index:1;}
+.stat3d-card::after{content:'';position:absolute;inset:0;border-radius:24px;border-top:1.5px solid rgba(255,255,255,.45);border-left:1.5px solid rgba(255,255,255,.3);border-right:1.5px solid rgba(0,0,0,.15);border-bottom:1.5px solid rgba(0,0,0,.2);pointer-events:none;z-index:2;}
+.s3-glow{position:absolute;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.12);top:-40px;right:-40px;pointer-events:none;filter:blur(28px);z-index:0;}
+.s3-glow2{position:absolute;width:100px;height:100px;border-radius:50%;background:rgba(255,255,255,.08);bottom:-20px;left:-20px;pointer-events:none;filter:blur(18px);z-index:0;}
+.s3-shimmer{position:absolute;top:-50%;left:-60%;width:32%;height:220%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);transform:skewX(-16deg);transition:left .65s cubic-bezier(.4,0,.2,1);pointer-events:none;z-index:3;}
+.stat3d-card:hover .s3-shimmer{left:140%;}
+.s3-icon-bg{position:absolute;right:-16px;bottom:-8px;font-size:86px;opacity:.12;z-index:0;line-height:1;transform:rotate(-10deg);filter:drop-shadow(0 0 16px rgba(0,0,0,.3));}
+.s3-label{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:rgba(255,255,255,.75);margin-bottom:12px;position:relative;z-index:4;display:flex;align-items:center;gap:6px;}
+.s3-label::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 0 6px rgba(255,255,255,.8);}
+.s3-val{font-size:56px;font-weight:900;color:#fff;line-height:1;position:relative;z-index:4;text-shadow:0 2px 0 rgba(0,0,0,.2),0 6px 16px rgba(0,0,0,.3);letter-spacing:-3px;}
+.s3-sub{font-size:11px;color:rgba(255,255,255,.62);margin-top:8px;position:relative;z-index:4;font-weight:500;}
+.s3-bar-wrap{height:5px;background:rgba(0,0,0,.2);border-radius:3px;margin-top:16px;position:relative;z-index:4;overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.3);}
+.s3-bar-fill{height:5px;border-radius:3px;background:rgba(255,255,255,.75);transition:1.2s cubic-bezier(.4,0,.2,1);box-shadow:0 0 8px rgba(255,255,255,.5);}
+.s3-click-hint{font-size:10px;color:rgba(255,255,255,.5);margin-top:10px;position:relative;z-index:4;display:flex;align-items:center;gap:4px;font-weight:600;letter-spacing:.4px;}
+.s3-corner{position:absolute;bottom:14px;right:14px;width:26px;height:26px;background:rgba(255,255,255,.18);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:12px;z-index:5;border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(4px);}
+.s3-rank{position:absolute;top:14px;right:14px;background:rgba(0,0,0,.25);color:rgba(255,255,255,.7);font-size:10px;font-weight:800;padding:3px 9px;border-radius:12px;z-index:5;letter-spacing:.5px;border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(6px);}
+.s3-total{background:linear-gradient(145deg,#0c1a4a,#1e3a8a 40%,#1d4ed8 75%,#2563eb);box-shadow:0 12px 48px rgba(37,99,235,.5),0 4px 12px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.15);}
+.s3-idle{background:linear-gradient(145deg,#022c22,#065f46 40%,#059669 75%,#10b981);box-shadow:0 12px 48px rgba(16,185,129,.45),0 4px 12px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.15);}
+.s3-testing{background:linear-gradient(145deg,#0c1c52,#1e3a8a 40%,#2563eb 75%,#3b82f6);box-shadow:0 12px 48px rgba(59,130,246,.45),0 4px 12px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.15);}
+.s3-maintenance{background:linear-gradient(145deg,#431407,#92400e 40%,#b45309 75%,#f59e0b);box-shadow:0 12px 48px rgba(245,158,11,.45),0 4px 12px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.15);}
+.s3-handedover{background:linear-gradient(145deg,#2d0b6b,#4c1d95 40%,#7c3aed 75%,#8b5cf6);box-shadow:0 12px 48px rgba(139,92,246,.45),0 4px 12px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.15);}
+.s3-scrap{background:linear-gradient(145deg,#4a0404,#991b1b 40%,#dc2626 75%,#ef4444);box-shadow:0 12px 48px rgba(239,68,68,.45),0 4px 12px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.15);}
+.s3-manual{background:linear-gradient(145deg,#431407,#9a3412 40%,#ea580c 75%,#f97316);box-shadow:0 12px 48px rgba(249,115,22,.45),0 4px 12px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.15);}
+.s3-automation{background:linear-gradient(145deg,#052018,#134e4a 40%,#0f766e 75%,#14b8a6);box-shadow:0 12px 48px rgba(20,184,166,.45),0 4px 12px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.15);}
+.pending-delete-card{position:relative;overflow:visible!important;}
+
+/* ===== BACK BUTTON ===== */
+.back-btn{display:inline-flex;align-items:center;gap:10px;padding:10px 20px;background:var(--card);border:1px solid var(--border);border-radius:12px;cursor:pointer;font-size:13px;font-weight:700;color:var(--text);transition:.2s;margin-bottom:24px;box-shadow:var(--shadow);}
+.back-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent);transform:translateX(-2px);}
+
+/* ===== STAT DETAIL PAGE ===== */
+#tab-stat-detail .detail-hero{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:28px;margin-bottom:24px;box-shadow:var(--shadow);display:flex;align-items:center;gap:20px;}
+#tab-stat-detail .detail-hero .dh-icon{width:70px;height:70px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;}
+
+/* ===== PREMIUM CARDS ===== */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+.section-title{font-size:17px;font-weight:800;display:flex;align-items:center;gap:10px;color:var(--text);}
+
+/* ===== BADGES ===== */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;letter-spacing:.2px;}
+.badge-idle{background:linear-gradient(135deg,#d1fae5,#a7f3d0);color:#065f46;border:1px solid #6ee7b7;}
+.badge-testing{background:linear-gradient(135deg,#dbeafe,#bfdbfe);color:#1e40af;border:1px solid #93c5fd;}
+.badge-maintenance{background:linear-gradient(135deg,#fef9c3,#fde68a);color:#78350f;border:1px solid #fcd34d;}
+.badge-handedover{background:linear-gradient(135deg,#ede9fe,#ddd6fe);color:#4c1d95;border:1px solid #c4b5fd;}
+.badge-scrap{background:linear-gradient(135deg,#fee2e2,#fecaca);color:#7f1d1d;border:1px solid #fca5a5;}
+.dark .badge-idle{background:#052e1633;color:#4ade80;border-color:#166534;}
+.dark .badge-testing{background:#1e3a5f33;color:#60a5fa;border-color:#1e40af;}
+.dark .badge-maintenance{background:#4b370033;color:#facc15;border-color:#78350f;}
+.dark .badge-handedover{background:#3b0f6033;color:#c084fc;border-color:#4c1d95;}
+.dark .badge-scrap{background:#4c0a0a33;color:#f87171;border-color:#7f1d1d;}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;}
+.pulse-green{background:#10b981;animation:pulseAnim 2s infinite;}
+.pulse-blue{background:#3b82f6;animation:pulseAnim 2s infinite 0.3s;}
+.pulse-yellow{background:#f59e0b;}
+.pulse-purple{background:#8b5cf6;}
+.pulse-red{background:#ef4444;}
+@keyframes pulseAnim{0%{box-shadow:0 0 0 0 rgba(99,102,241,.5)}70%{box-shadow:0 0 0 8px rgba(99,102,241,0)}100%{box-shadow:0 0 0 0 rgba(99,102,241,0)}}
+
+/* ===== FILTERS ===== */
+.filter-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;align-items:center;}
+.filter-btn{padding:7px 16px;border:1.5px solid var(--border);background:var(--card);color:var(--text2);border-radius:22px;cursor:pointer;font-size:12px;transition:.2s;font-weight:600;}
+.filter-btn:hover,.filter-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 4px 14px rgba(99,102,241,.3);}
+.search-box{padding:9px 16px;border:1.5px solid var(--border);background:var(--card);color:var(--text);border-radius:22px;font-size:13px;outline:none;width:240px;transition:.2s;}
+.search-box:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(99,102,241,.12);}
+
+/* ===== TABLE ===== */
+.tbl-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{background:linear-gradient(180deg,var(--card2),var(--card2));padding:12px 16px;text-align:left;font-weight:700;color:var(--text2);font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;border-bottom:2px solid var(--border);white-space:nowrap;}
+td{padding:11px 16px;border-bottom:1px solid var(--border);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(99,102,241,.04);}
+th select{padding:3px 7px;border:1px solid var(--border);border-radius:7px;background:var(--card);color:var(--text2);font-size:11px;outline:none;cursor:pointer;max-width:110px;}
+
+/* ===== TSD MENU ===== */
+.tsd-menu-bar{display:flex;gap:0;border:1.5px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:26px;background:var(--card);box-shadow:var(--shadow);}
+.tsd-menu-btn{flex:1;padding:16px 8px;text-align:center;cursor:pointer;font-size:13px;font-weight:600;color:var(--text2);transition:.2s;border-right:1px solid var(--border);display:flex;align-items:center;justify-content:center;gap:7px;}
+.tsd-menu-btn:last-child{border-right:none;}
+.tsd-menu-btn:hover{background:var(--card2);}
+.tsd-menu-btn.active{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,.1);}
+.tsd-badge{background:rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:1px 8px;font-size:10px;font-weight:700;}
+.tsd-menu-btn:not(.active) .tsd-badge{background:var(--border);color:var(--text2);}
+.tsd-section{display:none;animation:fadeUp .3s;}
+.tsd-section.active{display:block;}
+
+/* ===== PLATFORM TABS ===== */
+.platform-tabs{display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap;}
+.platform-tab{padding:10px 20px;border:2px solid var(--border);border-radius:12px;cursor:pointer;font-size:13px;font-weight:700;color:var(--text2);transition:.2s;background:var(--card);}
+.platform-tab:hover{border-color:var(--accent);color:var(--accent);}
+.platform-tab.active{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border-color:transparent;box-shadow:0 6px 20px rgba(99,102,241,.35);}
+.platform-content{display:none;animation:fadeUp .3s;}
+.platform-content.active{display:block;}
+
+/* ===== SETUP CARDS ===== */
+.setup-list-card{background:var(--card);border:1.5px solid var(--border);border-radius:var(--radius);padding:18px 22px;margin-bottom:14px;display:flex;align-items:center;gap:16px;box-shadow:var(--shadow);transition:all .25s;cursor:pointer;}
+.setup-list-card:hover{box-shadow:0 8px 32px rgba(99,102,241,.15);border-color:var(--accent);transform:translateY(-2px);}
+.slc-num{width:54px;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0;text-align:center;line-height:1.2;}
+.slc-info{flex:1;}
+.slc-info h4{font-size:14.5px;font-weight:700;margin-bottom:3px;}
+.slc-info p{font-size:12px;color:var(--text2);}
+.slc-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.slc-chip{font-size:11px;padding:3px 10px;background:var(--card2);border:1px solid var(--border);border-radius:10px;color:var(--text2);}
+.slc-hw-badge{font-size:10.5px;padding:3px 10px;background:linear-gradient(135deg,#ede9fe,#ddd6fe);border:1px solid #c4b5fd;border-radius:10px;color:#4c1d95;font-weight:700;}
+.dark .slc-hw-badge{background:#3b0f6033;color:#c084fc;border-color:#4c1d95;}
+.slc-actions{display:flex;gap:8px;align-items:center;}
+
+/* ===== FORM ===== */
+.form-section-title{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.7px;margin:18px 0 12px;padding-bottom:8px;border-bottom:1.5px solid var(--border);display:flex;align-items:center;gap:7px;}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-bottom:10px;}
+.form-group{display:flex;flex-direction:column;gap:6px;}
+.form-group label{font-size:11.5px;font-weight:700;color:var(--text2);letter-spacing:.3px;}
+.form-group input,.form-group textarea,.form-group select{padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;background:var(--card2);color:var(--text);font-size:13px;outline:none;transition:.2s;width:100%;font-family:inherit;}
+.form-group input:focus,.form-group textarea:focus,.form-group select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(99,102,241,.12);background:var(--card);}
+.form-group textarea{resize:vertical;min-height:75px;}
+.save-btn{margin-top:18px;padding:11px 26px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;transition:.2s;box-shadow:0 6px 18px rgba(99,102,241,.35);display:inline-flex;align-items:center;gap:8px;}
+.save-btn:hover{opacity:.9;transform:translateY(-2px);}
+.cancel-btn{margin-top:18px;margin-left:12px;padding:11px 22px;background:var(--card2);color:var(--text);border:1.5px solid var(--border);border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;transition:.2s;}
+.cancel-btn:hover{background:var(--border);}
+.add-new-btn{padding:10px 20px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;transition:.2s;display:inline-flex;align-items:center;gap:7px;box-shadow:0 4px 16px rgba(16,185,129,.35);}
+.add-new-btn:hover{opacity:.9;transform:translateY(-2px);}
+
+/* ===== RESOURCE SECTION ===== */
+.res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;}
+.res-card{background:var(--card);border:1.5px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);transition:.2s;}
+.res-card:hover{box-shadow:0 8px 32px rgba(99,102,241,.12);border-color:rgba(99,102,241,.3);}
+.res-avatar{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px;flex-shrink:0;}
+.res-info h3{font-size:14.5px;font-weight:700;}
+.res-info p{font-size:12px;color:var(--text2);}
+.res-stats{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}
+.res-stat{flex:1;min-width:68px;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;text-align:center;}
+.res-stat .rs-val{font-size:20px;font-weight:800;}
+.res-stat .rs-lbl{font-size:10px;color:var(--text2);margin-top:3px;font-weight:600;}
+.rwi-card{background:var(--card);border:1.5px solid var(--border);border-radius:14px;padding:16px 20px;margin-bottom:12px;box-shadow:var(--shadow);display:flex;align-items:center;gap:14px;transition:.2s;}
+.rwi-card:hover{box-shadow:0 6px 24px rgba(0,0,0,.1);border-color:rgba(99,102,241,.25);}
+.rwi-icon{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+.rwi-icon.d-icon{background:linear-gradient(135deg,#ff6b35,#f97316);}
+.rwi-icon.m-icon{background:linear-gradient(135deg,#3b82f6,#6366f1);}
+.rwi-icon.a-icon{background:linear-gradient(135deg,#10b981,#14b8a6);}
+.rwi-info{flex:1;}
+.rwi-info h4{font-size:14px;font-weight:700;margin-bottom:2px;}
+.rwi-info p{font-size:12px;color:var(--text2);}
+.rwi-owner{font-size:12px;color:var(--text2);background:var(--card2);padding:4px 12px;border-radius:20px;border:1px solid var(--border);font-weight:600;}
+
+/* ===== MODALS ===== */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:.25s;backdrop-filter:blur(6px);}
+.modal-overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--card);border-radius:22px;padding:32px;max-width:620px;width:100%;max-height:88vh;overflow-y:auto;transform:scale(.94);transition:.25s;border:1px solid var(--border);box-shadow:0 24px 80px rgba(0,0,0,.4);}
+.modal-overlay.open .modal{transform:scale(1);}
+.modal h2{font-size:19px;font-weight:800;margin-bottom:20px;display:flex;align-items:center;gap:10px;}
+.modal-footer{display:flex;gap:10px;margin-top:22px;justify-content:flex-end;}
+.btn{padding:10px 22px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;border:none;transition:.2s;display:inline-flex;align-items:center;gap:7px;}
+.btn-primary{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;box-shadow:0 4px 16px rgba(99,102,241,.35);}
+.btn-primary:hover{opacity:.9;transform:translateY(-1px);}
+.btn-success{background:linear-gradient(135deg,#10b981,#059669);color:#fff;}
+.btn-success:hover{opacity:.9;}
+.btn-danger{background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;}
+.btn-danger:hover{opacity:.9;}
+.btn-ghost{background:var(--card2);color:var(--text);border:1.5px solid var(--border);}
+.btn-ghost:hover{background:var(--border);}
+
+/* ===== APPROVAL CARDS ===== */
+.approval-card{background:var(--card2);border:1.5px solid #fbbf24;border-radius:14px;padding:18px 20px;margin-bottom:14px;box-shadow:0 4px 16px rgba(245,158,11,.1);}
+.approval-card h4{font-size:14.5px;font-weight:700;margin-bottom:5px;}
+.approval-card p{font-size:12.5px;color:var(--text2);}
+.approval-card .reason-badge{display:inline-block;background:linear-gradient(135deg,#fef9c3,#fde68a);color:#78350f;font-size:11px;padding:4px 12px;border-radius:20px;font-weight:700;margin:8px 0;}
+.dark .approval-card .reason-badge{background:#4b370033;color:#facc15;}
+.approval-card .ac-actions{display:flex;gap:10px;margin-top:14px;}
+.approval-card textarea{width:100%;margin-top:10px;padding:10px;border:1.5px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-size:12.5px;outline:none;resize:vertical;min-height:64px;font-family:inherit;}
+
+/* ===== LOG ENTRIES ===== */
+.log-entry{padding:13px 18px;border-left:4px solid var(--border);margin-bottom:10px;background:var(--card);border-radius:0 12px 12px 0;font-size:13px;box-shadow:var(--shadow);}
+.log-add{border-left-color:#10b981;}
+.log-update{border-left-color:#6366f1;}
+.log-remove{border-left-color:#ef4444;}
+.log-login{border-left-color:#8b5cf6;}
+.log-approve{border-left-color:#f59e0b;}
+.log-meta{font-size:11px;color:var(--text2);margin-top:4px;font-weight:500;}
+
+/* ===== USER ROWS ===== */
+.user-row{display:flex;align-items:center;gap:14px;padding:14px 18px;background:var(--card);border-radius:12px;margin-bottom:10px;border:1.5px solid var(--border);transition:.2s;box-shadow:var(--shadow);}
+.user-row:hover{border-color:rgba(99,102,241,.3);}
+
+/* ===== TOAST ===== */
+#toast-container{position:fixed;bottom:28px;right:28px;z-index:9999;display:flex;flex-direction:column;gap:10px;}
+.toast{padding:14px 20px;border-radius:14px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.35);animation:slideIn .3s;display:flex;align-items:center;gap:10px;min-width:260px;max-width:380px;backdrop-filter:blur(10px);}
+.toast-success{background:linear-gradient(135deg,#10b981,#059669);}
+.toast-error{background:linear-gradient(135deg,#ef4444,#dc2626);}
+.toast-info{background:linear-gradient(135deg,#6366f1,#4f46e5);}
+.toast-warning{background:linear-gradient(135deg,#f59e0b,#d97706);}
+@keyframes slideIn{from{transform:translateX(100px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* ===== LOGIN SCREEN ===== */
+#login-screen{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.login-bg{position:absolute;inset:0;background:linear-gradient(125deg,#0f0c29,#1a0533,#0d1b4b,#0a2a1a,#1a0533,#0f0c29);background-size:400% 400%;animation:bgShift 12s ease infinite;}
+@keyframes bgShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.login-orb{position:absolute;border-radius:50%;filter:blur(70px);animation:orbFloat 8s ease-in-out infinite;pointer-events:none;}
+.login-orb1{width:480px;height:480px;background:radial-gradient(circle,rgba(99,102,241,.55),rgba(139,92,246,.3),transparent);top:-120px;left:-100px;}
+.login-orb2{width:400px;height:400px;background:radial-gradient(circle,rgba(236,72,153,.45),rgba(244,114,182,.25),transparent);bottom:-80px;right:-80px;animation-delay:-3s;}
+.login-orb3{width:320px;height:320px;background:radial-gradient(circle,rgba(20,184,166,.45),rgba(6,182,212,.25),transparent);bottom:60px;left:60px;animation-delay:-5s;}
+.login-orb4{width:260px;height:260px;background:radial-gradient(circle,rgba(245,158,11,.4),rgba(251,191,36,.2),transparent);top:80px;right:120px;animation-delay:-2s;}
+@keyframes orbFloat{0%,100%{transform:translate(0,0) scale(1);}33%{transform:translate(30px,-30px) scale(1.06);}66%{transform:translate(-20px,20px) scale(.94);}}
+.login-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(99,102,241,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(99,102,241,.07) 1px,transparent 1px);background-size:60px 60px;pointer-events:none;}
+.login-particles{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+.particle{position:absolute;border-radius:50%;animation:floatParticle linear infinite;}
+@keyframes floatParticle{0%{transform:translateY(100vh) rotate(0);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translateY(-100px) rotate(720deg);opacity:0}}
+.login-wrap{position:relative;z-index:2;display:flex;width:900px;max-width:96vw;min-height:540px;border-radius:32px;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.07);}
+.login-brand{flex:1;background:linear-gradient(145deg,rgba(99,102,241,.18),rgba(139,92,246,.12),rgba(236,72,153,.1));backdrop-filter:blur(30px);border-right:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 36px;position:relative;overflow:hidden;}
+.login-brand::before{content:'';position:absolute;inset:0;background:linear-gradient(145deg,rgba(99,102,241,.08),transparent 60%);}
+.lb-logo{width:88px;height:88px;border-radius:26px;background:linear-gradient(135deg,#6366f1,#8b5cf6,#ec4899);display:flex;align-items:center;justify-content:center;font-size:40px;box-shadow:0 0 60px rgba(99,102,241,.7),0 0 120px rgba(139,92,246,.4);margin-bottom:28px;position:relative;z-index:1;animation:logoPulse 3s ease-in-out infinite;}
+@keyframes logoPulse{0%,100%{box-shadow:0 0 60px rgba(99,102,241,.7),0 0 120px rgba(139,92,246,.4);}50%{box-shadow:0 0 80px rgba(236,72,153,.8),0 0 140px rgba(99,102,241,.5);}}
+.lb-title{color:#fff;font-size:28px;font-weight:900;text-align:center;margin-bottom:8px;position:relative;z-index:1;letter-spacing:-.5px;background:linear-gradient(135deg,#fff,#c4b5fd,#f9a8d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.lb-sub{color:rgba(255,255,255,.5);font-size:12.5px;text-align:center;position:relative;z-index:1;line-height:1.6;max-width:220px;}
+.lb-badges{display:flex;flex-direction:column;gap:12px;margin-top:36px;position:relative;z-index:1;width:100%;}
+.lb-badge{display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:14px;backdrop-filter:blur(10px);}
+.lb-badge-icon{font-size:20px;width:36px;text-align:center;}
+.lb-badge-text{font-size:12px;color:rgba(255,255,255,.7);font-weight:600;line-height:1.4;}
+.lb-badge-text b{color:#fff;display:block;font-size:13px;}
+.login-form-panel{width:400px;background:rgba(8,14,30,.88);backdrop-filter:blur(40px);display:flex;flex-direction:column;justify-content:center;padding:48px 40px;}
+.lf-welcome{color:#94a3b8;font-size:13px;font-weight:600;margin-bottom:6px;letter-spacing:.3px;}
+.lf-title{color:#fff;font-size:24px;font-weight:900;margin-bottom:28px;letter-spacing:-.4px;}
+.lf-title span{background:linear-gradient(135deg,#6366f1,#ec4899);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.login-field{margin-bottom:20px;position:relative;}
+.login-field label{display:flex;align-items:center;gap:7px;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;margin-bottom:9px;}
+.login-field label span{font-size:14px;}
+.login-field input{width:100%;padding:14px 18px 14px 46px;background:rgba(255,255,255,.05);border:1.5px solid rgba(99,102,241,.2);border-radius:14px;color:#e2e8f0;font-size:14px;outline:none;transition:.3s;font-family:inherit;}
+.login-field input:focus{border-color:#8b5cf6;box-shadow:0 0 0 4px rgba(139,92,246,.15);background:rgba(255,255,255,.08);}
+.login-field .lf-icon{position:absolute;left:15px;bottom:14px;font-size:16px;pointer-events:none;opacity:.6;}
+.login-btn{width:100%;padding:15px;margin-top:6px;background:linear-gradient(135deg,#6366f1,#8b5cf6,#ec4899);background-size:200% 200%;animation:btnGrad 4s ease infinite;color:#fff;border:none;border-radius:14px;font-size:14px;font-weight:800;cursor:pointer;transition:.25s;letter-spacing:.4px;font-family:inherit;box-shadow:0 8px 32px rgba(99,102,241,.5);}
+@keyframes btnGrad{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.login-btn:hover{transform:translateY(-3px);box-shadow:0 14px 40px rgba(99,102,241,.6);}
+.login-btn:active{transform:translateY(0);}
+.login-error{color:#f87171;font-size:12px;text-align:center;margin-top:12px;display:none;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);padding:8px;border-radius:10px;}
+.lf-links{text-align:center;margin-top:22px;display:flex;justify-content:center;gap:18px;}
+.lf-link{color:#6366f1;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;transition:.2s;display:flex;align-items:center;gap:5px;}
+.lf-link:hover{color:#ec4899;}
+.login-colorbar{height:4px;background:linear-gradient(90deg,#6366f1,#8b5cf6,#ec4899,#14b8a6,#f59e0b,#6366f1);background-size:300% 100%;animation:colorSlide 4s linear infinite;border-radius:2px;margin-bottom:32px;}
+@keyframes colorSlide{0%{background-position:0%}100%{background-position:300%}}
+@media(max-width:700px){.login-wrap{flex-direction:column;width:94vw;}.login-brand{display:none;}.login-form-panel{width:100%;padding:36px 28px;}}
+
+/* ===== ADMIN TAG ===== */
+.admin-tag{font-size:10px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;padding:3px 10px;border-radius:12px;font-weight:700;}
+
+/* ===== CHART ===== */
+.chart-bar{display:flex;gap:12px;align-items:flex-end;height:130px;margin:18px 0;padding:0 4px;}
+.chart-col{display:flex;flex-direction:column;align-items:center;gap:5px;flex:1;}
+.chart-col .bar{width:100%;border-radius:8px 8px 0 0;transition:.7s;min-height:4px;}
+.chart-col .bar-lbl{font-size:10px;color:var(--text2);font-weight:600;}
+.chart-col .bar-val{font-size:12px;font-weight:800;}
+
+/* ===== BTNS ===== */
+.del-btn{padding:6px 12px;background:transparent;border:1.5px solid var(--red);border-radius:8px;color:var(--red);font-size:11px;font-weight:700;cursor:pointer;transition:.2s;}
+.del-btn:hover{background:var(--red);color:#fff;}
+.edit-btn{padding:6px 12px;background:transparent;border:1.5px solid var(--accent);border-radius:8px;color:var(--accent);font-size:11px;font-weight:700;cursor:pointer;transition:.2s;}
+.edit-btn:hover{background:var(--accent);color:#fff;}
+.detail-btn{padding:6px 12px;background:transparent;border:1.5px solid var(--purple);border-radius:8px;color:var(--purple);font-size:11px;font-weight:700;cursor:pointer;transition:.2s;}
+.detail-btn:hover{background:var(--purple);color:#fff;}
+.io-btn{padding:9px 18px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:7px;background:var(--card2);color:var(--text);transition:.2s;}
+.io-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent);}
+
+/* ===== APPROVAL BANNER ===== */
+.approval-banner{background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1.5px solid #fbbf24;border-radius:14px;padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;gap:14px;cursor:pointer;box-shadow:0 4px 20px rgba(245,158,11,.15);}
+.dark .approval-banner{background:linear-gradient(135deg,#4b370040,#4b370070);}
+.approval-banner:hover{box-shadow:0 6px 28px rgba(245,158,11,.25);}
+
+/* ===== HWSW ===== */
+.hwsw-entry{background:var(--card2);border:1.5px solid var(--border);border-radius:12px;padding:14px 18px;margin-bottom:10px;}
+.hwsw-entry h5{font-size:13px;font-weight:700;margin-bottom:8px;color:var(--accent);}
+.hwsw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;}
+.hwsw-item label{font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:2px;}
+.hwsw-item span{font-size:13px;font-weight:600;color:var(--text);}
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(99,102,241,.25);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:rgba(99,102,241,.45);}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:900px){#sidebar{width:210px;}#main{margin-left:210px;}.stat3d-grid{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:640px){#sidebar{display:none;}#main{margin-left:0;}.stat3d-grid{grid-template-columns:1fr 1fr;}}
+
+/* ===== EMPTY STATE ===== */
+.empty-state{text-align:center;padding:60px 20px;color:var(--text2);}
+.empty-state .es-icon{font-size:48px;margin-bottom:12px;}
+.empty-state h3{font-size:16px;font-weight:700;margin-bottom:6px;color:var(--text);}
+.empty-state p{font-size:13px;}
+</style>
+</head>
+<body>
+
+<!-- ===== FIREBASE LOADING SCREEN ===== -->
+<div id="firebase-loading">
+  <div class="fl-logo">⚡</div>
+  <div class="fl-text">SQA-Smart Tracker</div>
+  <div class="fl-sub">Connecting to Firebase...</div>
+  <div class="fl-spinner"></div>
+</div>
+
+<!-- ===== LOGOUT CONFIRMATION MODAL ===== -->
+<div id="logout-confirm-overlay">
+  <div class="logout-confirm-box">
+    <div class="lcb-icon">🚪</div>
+    <div class="lcb-title">Confirm Logout</div>
+    <div class="lcb-sub">Are you sure you want to log out of<br><strong style="color:#e2e8f0;">SQA-Smart Track</strong>?</div>
+    <div class="lcb-divider"><span>Logged in as</span></div>
+    <div class="lcb-user">
+      <span>👤</span>
+      <div>
+        <span id="logout-confirm-name" style="display:block;"></span>
+        <small id="logout-confirm-role"></small>
+      </div>
+    </div>
+    <div class="lcb-btns">
+      <button class="lcb-btn-cancel" onclick="closeLogoutConfirm()">✕ Cancel</button>
+      <button class="lcb-btn-logout" onclick="confirmLogout()">🚪 Yes, Logout</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== LOGIN SCREEN ===== -->
+<div id="login-screen" style="display:none;">
+  <div class="login-bg"></div>
+  <div class="login-orb login-orb1"></div>
+  <div class="login-orb login-orb2"></div>
+  <div class="login-orb login-orb3"></div>
+  <div class="login-orb login-orb4"></div>
+  <div class="login-grid"></div>
+  <div class="login-particles" id="particles"></div>
+  <div class="login-wrap">
+    <div class="login-brand">
+      <div class="lb-logo">⚡</div>
+      <div class="lb-title">SQA-Smart Track</div>
+      <div class="lb-sub">Management System</div>
+      <div class="lb-badges">
+        <div class="lb-badge"><div class="lb-badge-icon">🧪</div><div class="lb-badge-text"><b>Test Setup Tracking</b>Manage dispensers, manual &amp; automation setups</div></div>
+        <div class="lb-badge"><div class="lb-badge-icon">📊</div><div class="lb-badge-text"><b>Live Dashboard</b>Real-time status, charts &amp; analytics</div></div>
+        <div class="lb-badge"><div class="lb-badge-icon">🛡️</div><div class="lb-badge-text"><b>Role-Based Access</b>Admin approvals &amp; user management</div></div>
+      </div>
+    </div>
+    <div class="login-form-panel">
+      <div class="login-colorbar"></div>
+      <div class="lf-welcome">Welcome back 👋</div>
+      <div class="lf-title">Sign in to <span>SQA-Smart Tracker</span></div>
+      <div class="login-field">
+        <label><span>👤</span> Username</label>
+        <span class="lf-icon">👤</span>
+        <input type="text" id="login-user" placeholder="Enter your username" onkeydown="if(event.key==='Enter')doLogin()"/>
+      </div>
+      <div class="login-field">
+        <label><span>🔒</span> Password</label>
+        <span class="lf-icon">🔒</span>
+        <input type="password" id="login-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/>
+      </div>
+      <button class="login-btn" onclick="doLogin()">Sign In &nbsp;→</button>
+      <p id="login-error" class="login-error">❌ Invalid username or password</p>
+      <div class="lf-links">
+        <span class="lf-link" onclick="showForgotPassword()">🔑 Forgot Password?</span>
+        <span class="lf-link" onclick="showCreateAccount()">📝 Create Account</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FORGOT PASSWORD MODAL -->
+<div id="forgot-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;align-items:center;justify-content:center;backdrop-filter:blur(8px);">
+  <div style="background:rgba(13,21,38,.95);border:1px solid rgba(99,102,241,.3);border-radius:24px;padding:40px;width:380px;box-shadow:0 30px 80px rgba(0,0,0,.7);">
+    <div style="text-align:center;margin-bottom:24px;"><div style="font-size:36px;">🔑</div><h2 style="color:#fff;font-size:20px;font-weight:800;margin-top:8px;">Forgot Password</h2><p style="color:#64748b;font-size:12px;margin-top:4px;">Answer your security question to reset</p></div>
+    <div style="margin-bottom:16px;"><label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Username</label><input id="fp-username" type="text" placeholder="Enter your username" oninput="loadSecurityQuestion()" style="width:100%;padding:12px 16px;background:rgba(255,255,255,.06);border:1.5px solid rgba(99,102,241,.25);border-radius:10px;color:#e2e8f0;font-size:13px;outline:none;font-family:inherit;"/></div>
+    <div id="fp-question-wrap" style="display:none;margin-bottom:16px;"><label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Security Question</label><div id="fp-question-text" style="color:#e2e8f0;font-size:13px;padding:12px 16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:10px;margin-bottom:12px;"></div><label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Your Answer</label><input id="fp-answer" type="text" placeholder="Enter your answer" style="width:100%;padding:12px 16px;background:rgba(255,255,255,.06);border:1.5px solid rgba(99,102,241,.25);border-radius:10px;color:#e2e8f0;font-size:13px;outline:none;font-family:inherit;"/></div>
+    <div id="fp-newpass-wrap" style="display:none;margin-bottom:16px;"><label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">New Password</label><input id="fp-newpass" type="password" placeholder="••••••••" style="width:100%;padding:12px 16px;background:rgba(255,255,255,.06);border:1.5px solid rgba(99,102,241,.25);border-radius:10px;color:#e2e8f0;font-size:13px;outline:none;font-family:inherit;"/></div>
+    <p id="fp-error" style="color:#f87171;font-size:12px;text-align:center;display:none;margin-bottom:10px;"></p>
+    <div style="display:flex;gap:10px;margin-top:8px;"><button onclick="closeForgotPassword()" style="flex:1;padding:12px;background:rgba(255,255,255,.08);color:#94a3b8;border:1.5px solid rgba(255,255,255,.1);border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;">Cancel</button><button onclick="verifySecurityAnswer()" style="flex:1;padding:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;">Verify &amp; Reset</button></div>
+  </div>
+</div>
+
+<!-- CREATE ACCOUNT MODAL -->
+<div id="create-account-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;align-items:center;justify-content:center;backdrop-filter:blur(8px);">
+  <div style="background:rgba(13,21,38,.95);border:1px solid rgba(99,102,241,.3);border-radius:24px;padding:40px;width:420px;box-shadow:0 30px 80px rgba(0,0,0,.7);max-height:90vh;overflow-y:auto;">
+    <div style="text-align:center;margin-bottom:24px;"><div style="font-size:36px;">📝</div><h2 style="color:#fff;font-size:20px;font-weight:800;margin-top:8px;">Create Account</h2><p style="color:#64748b;font-size:12px;margin-top:4px;">Register to access the dashboard</p></div>
+    <div style="margin-bottom:14px;"><label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px;">Full Name</label><input id="ca-name" type="text" placeholder="John Doe" style="width:100%;padding:12px 16px;background:rgba(255,255,255,.06);border:1.5px solid rgba(99,102,241,.25);border-radius:10px;color:#e2e8f0;font-size:13px;outline:none;font-family:inherit;"/></div>
+    <div style="margin-bottom:14px;"><label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px;">Username (auto-generated)</label><input id="ca-username" type="text" readonly placeholder="auto-generated" style="width:100%;padding:12px 16px;background:rgba(255,255,255,.04);border:1.5px solid rgba(255,255,255,.08);border-radius:10px;color:#94a3b8;font-size:13px;outline:none;font-family:inherit;"/></div>
+    <div style="margin-bottom:14px;"><label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px;">Password</label><input id="ca-pass" type="password" placeholder="••••••••" style="width:100%;padding:12px 16px;background:rgba(255,255,255,.06);border:1.5px solid rgba(99,102,241,.25);border-radius:10px;color:#e2e8f0;font-size:13px;outline:none;font-family:inherit;"/></div>
+    <div style="margin-bottom:14px;"><label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px;">Security Question</label><select id="ca-secq" style="width:100%;padding:12px 16px;background:rgba(255,255,255,.06);border:1.5px solid rgba(99,102,241,.25);border-radius:10px;color:#e2e8f0;font-size:13px;outline:none;font-family:inherit;"><option value="">-- Select a security question --</option><option>What is the name of your first pet?</option><option>What city were you born in?</option><option>What is your mother's maiden name?</option><option>What was the name of your first school?</option><option>What is your favourite book?</option></select></div>
+    <div style="margin-bottom:14px;"><label style="display:block;color:#94a3b8;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px;">Security Answer</label><input id="ca-seca" type="text" placeholder="Your answer" style="width:100%;padding:12px 16px;background:rgba(255,255,255,.06);border:1.5px solid rgba(99,102,241,.25);border-radius:10px;color:#e2e8f0;font-size:13px;outline:none;font-family:inherit;"/></div>
+    <p id="ca-error" style="color:#f87171;font-size:12px;text-align:center;display:none;margin-bottom:10px;"></p>
+    <div style="display:flex;gap:10px;margin-top:8px;"><button onclick="closeCreateAccount()" style="flex:1;padding:12px;background:rgba(255,255,255,.08);color:#94a3b8;border:1.5px solid rgba(255,255,255,.1);border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;">Cancel</button><button onclick="submitCreateAccount()" style="flex:1;padding:12px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;">Create Account</button></div>
+  </div>
+</div>
+
+<!-- ===== SIDEBAR ===== -->
+<nav id="sidebar">
+  <div class="sidebar-logo"><div class="logo-icon">⚡</div><span>SQA-Smart<br>Tracker</span></div>
+  <div class="sidebar-nav">
+    <div class="nav-group-label">Main</div>
+    <div class="nav-item active" onclick="switchTab('dashboard')"><span class="nav-icon">📊</span>Dashboard</div>
+    <div class="nav-item" onclick="switchTab('setupdetails')"><span class="nav-icon">🔧</span>Test Setup Details</div>
+    <div class="nav-item" onclick="switchTab('resources')"><span class="nav-icon">📋</span>Resource Wise Allocation</div>
+    <div class="nav-group-label">Management</div>
+    <div class="nav-item" onclick="switchTab('history')"><span class="nav-icon">🕐</span>History <span class="nav-badge" id="hist-count">0</span></div>
+    <div class="nav-item" onclick="switchTab('users')" id="nav-users" style="display:none"><span class="nav-icon">🛡️</span>User Management</div>
+    <div class="nav-item" onclick="switchTab('approvals')" id="nav-approvals" style="display:none"><span class="nav-icon">⚠️</span>Approvals <span class="nav-badge" id="appr-count">0</span></div>
+  </div>
+  <div class="sidebar-footer">
+    <div id="sidebar-user-info" class="sidebar-user-info">
+      <div class="su-name" id="su-name">—</div>
+      <div class="su-role" id="su-role">—</div>
+    </div>
+    <div class="nav-item" onclick="toggleDark()" style="padding:8px 0;">
+      <span class="nav-icon" id="dark-icon">🌙</span>
+      <span id="dark-label">Dark Mode</span>
+    </div>
+    <div class="nav-item" onclick="showLogoutConfirm()" style="padding:8px 0;color:#f87171;">
+      <span class="nav-icon">🚪</span>Logout
+    </div>
+  </div>
+</nav>
+
+<!-- ===== MAIN ===== -->
+<div id="main">
+  <div id="topbar">
+    <h2 id="topbar-title">📊 Dashboard</h2>
+    <div id="clock"></div>
+    <button class="tb-btn" onclick="exportData()">📤 Export</button>
+    <label class="tb-btn" style="cursor:pointer;">📥 Import<input type="file" accept=".json" style="display:none" onchange="importData(event)"/></label>
+    <button class="tb-btn" id="admin-btn" onclick="switchTab('users')" style="display:none;">🛡️ Users</button>
+  </div>
+  <div id="content">
+
+    <!-- DASHBOARD -->
+    <div class="tab-page active" id="tab-dashboard">
+      <div id="appr-banner" class="approval-banner" style="display:none" onclick="switchTab('approvals')">
+        <span style="font-size:24px;">⚠️</span>
+        <div><div style="font-weight:700;color:#78350f;" id="appr-banner-text">Pending delete approvals require your review</div><div style="font-size:12px;color:#92400e;">Click to review and approve or reject</div></div>
+        <span style="margin-left:auto;color:#78350f;font-weight:700;font-size:18px;">→</span>
+      </div>
+      <div class="stat3d-grid" id="stat3d-grid"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:28px;">
+        <div class="card"><div class="section-title" style="margin-bottom:0">📈 Status Overview</div><div class="chart-bar" id="status-chart"></div></div>
+        <div class="card"><div class="section-title" style="margin-bottom:16px">📂 Category Split</div><div id="cat-split"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="section-title">🗂️ All Setups Overview</div>
+          <button class="tb-btn" onclick="exportPDF('dashboard')" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border-color:#ef4444;">📄 Export PDF</button>
+        </div>
+        <div class="filter-bar">
+          <input class="search-box" id="dash-search" placeholder="🔍 Search setups..." oninput="renderDashSetups()"/>
+          <button class="filter-btn active" onclick="setDashFilter('all',this)">All</button>
+          <button class="filter-btn" onclick="setDashFilter('Idle',this)">Idle</button>
+          <button class="filter-btn" onclick="setDashFilter('Testing',this)">Testing / Running</button>
+          <button class="filter-btn" onclick="setDashFilter('Maintenance',this)">Under Maintenance</button>
+          <button class="filter-btn" onclick="setDashFilter('Handed Over',this)">Handed Over</button>
+          <button class="filter-btn" onclick="setDashFilter('Scrap',this)">Scrap</button>
+        </div>
+        <div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Category</th><th>Platform</th><th>Status</th><th>Owner</th></tr></thead><tbody id="dash-tbody"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- STAT DETAIL -->
+    <div class="tab-page" id="tab-stat-detail">
+      <button class="back-btn" onclick="switchTab('dashboard')">← Back to Dashboard</button>
+      <div class="detail-hero card" style="margin-bottom:24px;">
+        <div class="dh-icon" id="sd-hero-icon" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);"></div>
+        <div><h1 id="sd-hero-title" style="font-size:22px;font-weight:800;"></h1><p id="sd-hero-sub" style="color:var(--text2);font-size:13px;margin-top:4px;"></p></div>
+      </div>
+      <div class="card"><div class="section-title" style="margin-bottom:16px" id="sd-table-title">Setup Details</div><div id="sd-content"></div></div>
+    </div>
+
+    <!-- TEST SETUP DETAILS -->
+    <div class="tab-page" id="tab-setupdetails">
+      <div class="tsd-menu-bar">
+        <div class="tsd-menu-btn active" id="tsd-btn-dispensers" onclick="switchTSD('dispensers')">⛽ Dispensers <span class="tsd-badge" id="disp-badge">0</span></div>
+        <div class="tsd-menu-btn" id="tsd-btn-manual" onclick="switchTSD('manual')">🔧 Manual Setups <span class="tsd-badge" id="man-badge">0</span></div>
+        <div class="tsd-menu-btn" id="tsd-btn-automation" onclick="switchTSD('automation')">🤖 Automation Setups <span class="tsd-badge" id="auto-badge">0</span></div>
+      </div>
+      <!-- DISPENSERS -->
+      <div class="tsd-section active" id="tsd-dispensers">
+        <div class="card">
+          <div class="card-header">
+            <div class="section-title">⛽ Dispensers</div>
+            <div style="display:flex;gap:10px;">
+              <button class="tb-btn" onclick="exportPDF('dispensers')" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border-color:#ef4444;">📄 Export PDF</button>
+              <button class="add-new-btn" onclick="openAddDispenserModal()">+ Add Dispenser</button>
+            </div>
+          </div>
+          <div class="filter-bar"><input class="search-box" id="disp-search" placeholder="🔍 Search dispensers..." oninput="renderDispTable()"/></div>
+          <div class="tbl-wrap">
+            <table id="disp-table">
+              <thead><tr>
+                <th>#</th><th>Serial No.</th><th>Dispenser Name</th>
+                <th>Owner<br><select id="flt-owner" onchange="renderDispTable()"><option value="">All</option></select></th>
+                <th>Pump Type<br><select id="flt-pump" onchange="renderDispTable()"><option value="">All</option><option>Suction</option><option>Pressure</option></select></th>
+                <th>Pump Configuration<br><select id="flt-config" onchange="renderDispTable()"><option value="">All</option><option>MONO</option><option>DUO</option><option>1P MPD</option><option>2P MPD</option><option>3P MPD</option><option>4P MPD</option><option>2P QUAD</option><option>3P QUAD</option><option>4P QUAD</option></select></th>
+                <th>Location</th>
+                <th>Status<br><select id="flt-status" onchange="renderDispTable()"><option value="">All</option><option>Idle</option><option>Running</option><option>Under Maintenance</option><option>Handed Over</option><option>Scrap</option></select></th>
+                <th>Actions</th>
+              </tr></thead>
+              <tbody id="disp-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <!-- MANUAL -->
+      <div class="tsd-section" id="tsd-manual">
+        <div style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:10px;">
+          <button class="tb-btn" onclick="exportPDF('manual')" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border-color:#ef4444;">📄 Export PDF (Current Platform)</button>
+        </div>
+        <div class="platform-tabs" id="manual-platform-tabs">
+          <div class="platform-tab active" onclick="switchManualPlatform('GEP')">🏭 GEP Platform</div>
+          <div class="platform-tab" onclick="switchManualPlatform('Latitude')">🌐 Latitude Platform</div>
+          <div class="platform-tab" onclick="switchManualPlatform('Sprint')">🏃 Sprint Platform</div>
+          <div class="platform-tab" onclick="switchManualPlatform('Frontier')">🏁 Frontier Platform</div>
+          <div class="platform-tab" onclick="switchManualPlatform('Other')">🔩 Other Platforms</div>
+        </div>
+        <div id="manual-platform-GEP" class="platform-content active"></div>
+        <div id="manual-platform-Latitude" class="platform-content"></div>
+        <div id="manual-platform-Sprint" class="platform-content"></div>
+        <div id="manual-platform-Frontier" class="platform-content"></div>
+        <div id="manual-platform-Other" class="platform-content"></div>
+      </div>
+      <!-- AUTOMATION -->
+      <div class="tsd-section" id="tsd-automation">
+        <div style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:10px;">
+          <button class="tb-btn" onclick="exportPDF('automation')" style="background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border-color:#ef4444;">📄 Export PDF (Current Platform)</button>
+        </div>
+        <div class="platform-tabs" id="auto-platform-tabs">
+          <div class="platform-tab active" onclick="switchAutoPlatform('GEP')">🏭 GEP Platform</div>
+          <div class="platform-tab" onclick="switchAutoPlatform('Latitude')">🌐 Latitude Platform</div>
+          <div class="platform-tab" onclick="switchAutoPlatform('Sprint')">🏃 Sprint Platform</div>
+          <div class="platform-tab" onclick="switchAutoPlatform('Frontier')">🏁 Frontier Platform</div>
+          <div class="platform-tab" onclick="switchAutoPlatform('Other')">🔩 Other Platforms</div>
+        </div>
+        <div id="auto-platform-GEP" class="platform-content active"></div>
+        <div id="auto-platform-Latitude" class="platform-content"></div>
+        <div id="auto-platform-Sprint" class="platform-content"></div>
+        <div id="auto-platform-Frontier" class="platform-content"></div>
+        <div id="auto-platform-Other" class="platform-content"></div>
+      </div>
+    </div>
+
+    <!-- RESOURCES -->
+    <div class="tab-page" id="tab-resources">
+      <div class="card" style="margin-bottom:24px;">
+        <div class="section-title" style="margin-bottom:20px">📋 Resource Wise Allocation — Summary</div>
+        <div class="tbl-wrap"><table><thead><tr><th>Resource / Owner</th><th>Role</th><th>Idle</th><th>Running / Testing</th><th>Under Maintenance</th><th>Handed Over</th><th>Scrap</th><th>Total</th></tr></thead><tbody id="res-table-body"></tbody></table></div>
+      </div>
+      <div class="res-grid" id="res-cards" style="margin-bottom:28px;"></div>
+      <div class="card">
+        <div class="section-title" style="margin-bottom:20px">🔗 All Items — Resource Details</div>
+        <div class="filter-bar">
+          <input class="search-box" id="res-search" placeholder="🔍 Search by name, owner..." oninput="renderResourceItems()"/>
+          <select id="res-filter-type" onchange="renderResourceItems()" style="padding:9px 14px;border:1.5px solid var(--border);border-radius:22px;background:var(--card);color:var(--text);font-size:12px;outline:none;cursor:pointer;font-weight:600;"><option value="">All Types</option><option value="Dispenser">Dispensers</option><option value="Manual">Manual Setups</option><option value="Automation">Automation Setups</option></select>
+        </div>
+        <div id="res-items-list"></div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="tab-page" id="tab-history">
+      <div class="card-header" style="margin-bottom:20px;">
+        <div class="section-title">🕐 Activity History</div>
+        <div style="display:flex;gap:10px;">
+          <button class="io-btn" onclick="exportHistory()">📤 Export History</button>
+          <button class="io-btn" onclick="clearHistory()" style="color:var(--red);border-color:var(--red);">🗑️ Clear</button>
+        </div>
+      </div>
+      <div class="filter-bar">
+        <input class="search-box" id="hist-search" placeholder="🔍 Search history..." oninput="renderHistory()"/>
+        <button class="filter-btn active" onclick="setHistFilter('all',this)">All</button>
+        <button class="filter-btn" onclick="setHistFilter('add',this)">✅ Added</button>
+        <button class="filter-btn" onclick="setHistFilter('remove',this)">🗑️ Removed</button>
+        <button class="filter-btn" onclick="setHistFilter('update',this)">✏️ Updated</button>
+        <button class="filter-btn" onclick="setHistFilter('approve',this)">⚠️ Approvals</button>
+      </div>
+      <div id="hist-list"></div>
+    </div>
+
+    <!-- APPROVALS -->
+    <div class="tab-page" id="tab-approvals">
+      <div class="section-title" style="margin-bottom:20px">⚠️ Pending Delete Approvals</div>
+      <div id="approvals-list"></div>
+    </div>
+
+    <!-- USER MANAGEMENT -->
+    <div class="tab-page" id="tab-users">
+      <div class="section-title" style="margin-bottom:20px">🛡️ User Management</div>
+      <div class="card" style="margin-bottom:24px;">
+        <div class="form-section-title">➕ Add New User</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Full Name</label><input id="new-name" placeholder="John Doe"/></div>
+          <div class="form-group"><label>Username</label><input id="new-uname" placeholder="johndoe"/></div>
+          <div class="form-group"><label>Password</label><input type="password" id="new-pass" placeholder="••••••"/></div>
+          <div class="form-group"><label>Role</label><select id="new-role"><option>User</option><option>Admin</option></select></div>
+          <div class="form-group"><label>Security Question</label><select id="new-secq"><option value="">-- Select --</option><option>What is the name of your first pet?</option><option>What city were you born in?</option><option>What is your mother's maiden name?</option><option>What was the name of your first school?</option><option>What is your favourite book?</option></select></div>
+          <div class="form-group"><label>Security Answer</label><input id="new-seca" placeholder="Your answer"/></div>
+        </div>
+        <button class="save-btn" onclick="addUser()">+ Add User</button>
+      </div>
+      <div id="user-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD DISPENSER MODAL -->
+<div class="modal-overlay" id="modal-add-disp">
+  <div class="modal">
+    <h2>⛽ <span id="adm-title">Add Dispenser</span></h2>
+    <input type="hidden" id="adm-edit-serial"/>
+    <div class="form-grid">
+      <div class="form-group"><label>Serial Number *</label><input id="adm-serial" placeholder="e.g. DISP-001"/></div>
+      <div class="form-group"><label>Dispenser Name *</label><input id="adm-name" placeholder="e.g. Dispenser A"/></div>
+      <div class="form-group"><label>Owner Name</label><select id="adm-owner"><option value="">-- Select Owner --</option></select></div>
+      <div class="form-group"><label>Pump Type</label><select id="adm-pump"><option>Suction</option><option>Pressure</option></select></div>
+      <div class="form-group"><label>Pump Configuration</label><select id="adm-config"><option>MONO</option><option>DUO</option><option>1P MPD</option><option>2P MPD</option><option>3P MPD</option><option>4P MPD</option><option>2P QUAD</option><option>3P QUAD</option><option>4P QUAD</option></select></div>
+      <div class="form-group"><label>Location</label><input id="adm-location" placeholder="e.g. Lab1, D60, Bay3"/></div>
+      <div class="form-group"><label>Status</label><select id="adm-status"><option>Idle</option><option>Running</option><option>Under Maintenance</option><option>Handed Over</option><option>Scrap</option></select></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-disp')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveDispenser()">💾 Save Dispenser</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD SETUP MODAL -->
+<div class="modal-overlay" id="modal-add-setup">
+  <div class="modal">
+    <h2>➕ <span id="asm-title">Add Test Setup</span></h2>
+    <input type="hidden" id="asm-type"/><input type="hidden" id="asm-platform"/><input type="hidden" id="asm-edit-id"/>
+    <div class="form-group" style="margin-bottom:14px;"><label>Test Setup Name (Auto-generated)</label><input id="asm-autoname" readonly style="font-weight:700;background:var(--card2);"/></div>
+    <div class="form-grid">
+      <div class="form-group"><label>QAR Number</label><input id="asm-qar" placeholder="e.g. QAR-2025-001"/></div>
+      <div class="form-group"><label>Setup Owner</label><select id="asm-owner"><option value="">-- Select Owner --</option></select></div>
+      <div class="form-group"><label>Software Release Date</label><input type="date" id="asm-reldate"/></div>
+      <div class="form-group"><label>Test Start Date</label><input type="date" id="asm-startdate"/></div>
+      <div class="form-group"><label>Test End Date</label><input type="date" id="asm-enddate"/></div>
+      <div class="form-group"><label>Status</label><select id="asm-status"><option>Idle</option><option>Testing</option><option>Under Maintenance</option><option>Handed Over</option><option>Scrap</option></select></div>
+    </div>
+    <div class="form-group"><label>Notes</label><textarea id="asm-notes" placeholder="Additional notes..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-setup')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSetup()">💾 Save Setup</button>
+    </div>
+  </div>
+</div>
+
+<!-- HW/SW MODAL -->
+<div class="modal-overlay" id="modal-hwsw">
+  <div class="modal" style="max-width:700px;">
+    <h2>🔬 <span id="hwsw-modal-title">Hardware &amp; Software Details</span></h2>
+    <input type="hidden" id="hwsw-setup-id"/><input type="hidden" id="hwsw-setup-type"/>
+    <div id="hwsw-existing-list" style="margin-bottom:20px;"></div>
+    <div style="background:linear-gradient(135deg,rgba(99,102,241,.06),rgba(139,92,246,.04));border:1.5px solid rgba(99,102,241,.2);border-radius:14px;padding:18px;">
+      <div class="form-section-title" style="margin-top:0;">➕ Add Hardware &amp; Software Entry</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Hardware Name *</label><input id="hw-name" placeholder="e.g. Raspberry Pi 4"/></div>
+        <div class="form-group"><label>Hardware Revision</label><input id="hw-rev" placeholder="e.g. Rev 1.2"/></div>
+        <div class="form-group"><label>Software Version</label><input id="sw-ver" placeholder="e.g. v3.5.1"/></div>
+        <div class="form-group"><label>Software Checksum</label><input id="sw-chk" placeholder="e.g. MD5: a1b2..."/></div>
+      </div>
+      <div class="form-group"><label>Remarks</label><textarea id="hw-remarks" placeholder="Any additional notes..."></textarea></div>
+      <button class="save-btn" onclick="saveHwSwEntry()">💾 Save Entry</button>
+      <button class="cancel-btn" onclick="closeModal('modal-hwsw')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE REASON MODAL -->
+<div class="modal-overlay" id="modal-delete-reason">
+  <div class="modal">
+    <h2>🗑️ Delete Request</h2>
+    <input type="hidden" id="del-target-id"/><input type="hidden" id="del-target-type"/>
+    <p style="color:var(--text2);margin-bottom:18px;font-size:13px;">Please provide a reason. An admin will review and approve or reject this deletion request.</p>
+    <div class="form-group"><label>Reason for Deletion *</label><select id="del-reason-select"><option value="">-- Select reason --</option><option>End of Life / Obsolete</option><option>Hardware Failure</option><option>No Longer Required</option><option>Replaced by Newer Model</option><option>Duplicate Entry</option><option>Project Cancelled</option><option>Other</option></select></div>
+    <div class="form-group" style="margin-top:12px;"><label>Additional Notes</label><textarea id="del-reason-notes" placeholder="Provide additional context..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-delete-reason')">Cancel</button>
+      <button class="btn btn-danger" onclick="submitDeleteRequest()">Submit for Approval</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+// ============================================================
+// APP STATE
+// ============================================================
+let APP={
+  currentUser:null,darkMode:false,dashFilter:'all',histFilter:'all',
+  dispensers:[],manualSetups:[],autoSetups:[],users:[],history:[],
+  pendingApprovals:[],hwswDetails:[],
+  currentManualPlatform:'GEP',currentAutoPlatform:'GEP'
+};
+
+const DEFAULT_USERS=[
+  {username:'vignesh',password:'Vignesh@123#',name:'Vignesh',role:'Admin',securityQuestion:"What is the name of your first pet?",securityAnswer:'vignesh'},
+  {username:'user',password:'user123',name:'Test Engineer',role:'User',securityQuestion:"What city were you born in?",securityAnswer:'chennai'},
+  {username:'john',password:'john123',name:'John Doe',role:'User',securityQuestion:"What city were you born in?",securityAnswer:'mumbai'},
+  {username:'sarah',password:'sarah123',name:'Sarah Williams',role:'User',securityQuestion:"What is your mother's maiden name?",securityAnswer:'smith'}
+];
+
+const PLATFORMS=['GEP','Latitude','Sprint','Frontier','Other'];
+const MANUAL_PREFIX={GEP:'GEP TS',Latitude:'LAT TS',Sprint:'SPR TS',Frontier:'FRT TS',Other:'OTH TS'};
+const AUTO_PREFIX={GEP:'GEP AS',Latitude:'LAT AS',Sprint:'SPR AS',Frontier:'FRT AS',Other:'OTH AS'};
+
+// ============================================================
+// INIT
+// ============================================================
+async function init(){
+  try{
+    // Seed default users if empty
+    const existingUsers=await dbGetAll('users');
+    if(existingUsers.length===0){
+      for(const u of DEFAULT_USERS) await dbAdd('users',{...u});
+    } else {
+      // Ensure vignesh exists
+      const hasVignesh=existingUsers.some(u=>u.username==='vignesh');
+      if(!hasVignesh) await dbAdd('users',{...DEFAULT_USERS[0]});
+    }
+    await loadAllData();
+    document.getElementById('firebase-loading').style.display='none';
+    document.getElementById('login-screen').style.display='flex';
+    createParticles();
+    updateClock();
+    setInterval(updateClock,1000);
+  } catch(err){
+    console.error('Firebase init error:',err);
+    document.querySelector('.fl-sub').textContent='Connection failed. Check internet & Firebase config.';
+    document.querySelector('.fl-sub').style.color='#f87171';
+  }
+}
+
+async function loadAllData(){
+  APP.dispensers=await dbGetAll('dispensers');
+  APP.manualSetups=await dbGetAll('manualSetups');
+  APP.autoSetups=await dbGetAll('autoSetups');
+  APP.users=await dbGetAll('users');
+  APP.history=await dbGetAll('history');
+  APP.pendingApprovals=await dbGetAll('pendingApprovals');
+  APP.hwswDetails=await dbGetAll('hwswDetails');
+  APP.history.sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
+  APP.pendingApprovals.sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
+}
+
+// ============================================================
+// LOGOUT CONFIRMATION — NEW FEATURE
+// ============================================================
+function showLogoutConfirm(){
+  if(!APP.currentUser) return;
+  document.getElementById('logout-confirm-name').textContent = APP.currentUser.name;
+  document.getElementById('logout-confirm-role').textContent = APP.currentUser.role + ' Account';
+  document.getElementById('logout-confirm-overlay').classList.add('open');
+}
+function closeLogoutConfirm(){
+  document.getElementById('logout-confirm-overlay').classList.remove('open');
+}
+function confirmLogout(){
+  closeLogoutConfirm();
+  doLogout();
+}
+// Close on overlay click
+document.getElementById('logout-confirm-overlay').addEventListener('click', function(e){
+  if(e.target === this) closeLogoutConfirm();
+});
+// Close on Escape key
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape') closeLogoutConfirm();
+});
+
+// ============================================================
+// LOGIN / LOGOUT
+// ============================================================
+async function doLogin(){
+  const u=document.getElementById('login-user').value.trim().toLowerCase();
+  const p=document.getElementById('login-pass').value;
+  // Fresh fetch from Firebase on every login attempt
+  try{ APP.users=await dbGetAll('users'); } catch(e){}
+  const found=APP.users.find(x=>x.username.toLowerCase()===u && x.password===p);
+  if(!found){document.getElementById('login-error').style.display='block';return;}
+  document.getElementById('login-error').style.display='none';
+  APP.currentUser=found;
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('su-name').textContent=found.name;
+  document.getElementById('su-role').textContent=found.role;
+  if(found.role==='Admin'){
+    document.getElementById('nav-users').style.display='flex';
+    document.getElementById('nav-approvals').style.display='flex';
+    document.getElementById('admin-btn').style.display='flex';
+  }
+  addHistory('login',found.name+' logged in','login');
+  renderAll();
+  const trulyPending=APP.pendingApprovals.filter(a=>a.status==='pending');
+  if(found.role==='Admin'&&trulyPending.length>0){
+    setTimeout(()=>{showAdminApprovalPopup(trulyPending.length);},600);
+  }
+}
+function doLogout(){
+  APP.currentUser=null;
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('login-user').value='';
+  document.getElementById('login-pass').value='';
+  document.getElementById('nav-users').style.display='none';
+  document.getElementById('nav-approvals').style.display='none';
+  document.getElementById('admin-btn').style.display='none';
+  switchTab('dashboard');
+}
+
+// ============================================================
+// TAB SWITCHING
+// ============================================================
+function switchTab(tab){
+  document.querySelectorAll('.tab-page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const el=document.getElementById('tab-'+tab);
+  if(el)el.classList.add('active');
+  const titles={dashboard:'📊 Dashboard','stat-detail':'📊 Stat Detail',setupdetails:'🔧 Test Setup Details',resources:'📋 Resource Wise Allocation',history:'🕐 Activity History',users:'🛡️ User Management',approvals:'⚠️ Pending Approvals'};
+  document.getElementById('topbar-title').textContent=titles[tab]||tab;
+  document.querySelectorAll('.nav-item').forEach(n=>{if(n.getAttribute('onclick')&&n.getAttribute('onclick').includes("'"+tab+"'"))n.classList.add('active');});
+  if(tab==='dashboard')renderDashboard();
+  if(tab==='history')renderHistory();
+  if(tab==='resources'){renderResources();renderResourceItems();}
+  if(tab==='users')renderUsers();
+  if(tab==='setupdetails'){renderDispTable();renderManualPlatform(APP.currentManualPlatform);renderAutoPlatform(APP.currentAutoPlatform);}
+  if(tab==='approvals')renderApprovals();
+}
+function switchTSD(sec){
+  document.querySelectorAll('.tsd-section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tsd-menu-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tsd-'+sec).classList.add('active');
+  document.getElementById('tsd-btn-'+sec).classList.add('active');
+  if(sec==='dispensers')renderDispTable();
+  if(sec==='manual')renderManualPlatform(APP.currentManualPlatform);
+  if(sec==='automation')renderAutoPlatform(APP.currentAutoPlatform);
+}
+function switchManualPlatform(plat){
+  APP.currentManualPlatform=plat;
+  document.querySelectorAll('#tsd-manual .platform-tab').forEach((t,i)=>{t.classList.toggle('active',PLATFORMS[i]===plat);});
+  document.querySelectorAll('#tsd-manual .platform-content').forEach(c=>c.classList.remove('active'));
+  document.getElementById('manual-platform-'+plat).classList.add('active');
+  renderManualPlatform(plat);
+}
+function switchAutoPlatform(plat){
+  APP.currentAutoPlatform=plat;
+  document.querySelectorAll('#tsd-automation .platform-tab').forEach((t,i)=>{t.classList.toggle('active',PLATFORMS[i]===plat);});
+  document.querySelectorAll('#tsd-automation .platform-content').forEach(c=>c.classList.remove('active'));
+  document.getElementById('auto-platform-'+plat).classList.add('active');
+  renderAutoPlatform(plat);
+}
+
+// ============================================================
+// RENDER ALL
+// ============================================================
+function renderAll(){
+  renderDashboard();renderDispTable();
+  PLATFORMS.forEach(p=>{renderManualPlatform(p);renderAutoPlatform(p);});
+  renderResources();renderResourceItems();renderHistory();
+  updateBadges();updateOwnerDropdowns();
+}
+function updateBadges(){
+  document.getElementById('hist-count').textContent=APP.history.length;
+  document.getElementById('appr-count').textContent=APP.pendingApprovals.filter(a=>a.status==='pending').length;
+  document.getElementById('disp-badge').textContent=APP.dispensers.length;
+  document.getElementById('man-badge').textContent=APP.manualSetups.length;
+  document.getElementById('auto-badge').textContent=APP.autoSetups.length;
+  const banner=document.getElementById('appr-banner');
+  const openApprovals=APP.pendingApprovals.filter(a=>a.status==='pending');
+  if(APP.currentUser&&APP.currentUser.role==='Admin'&&openApprovals.length>0){
+    banner.style.display='flex';
+    document.getElementById('appr-banner-text').textContent=openApprovals.length+' pending delete approval(s) require your review';
+  } else {banner.style.display='none';}
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+function getStatusLabel(s){
+  if(!s)return 'Idle';s=s.toLowerCase();
+  if(s.includes('idle'))return 'Idle';
+  if(s.includes('test')||s.includes('running'))return 'Testing';
+  if(s.includes('maint'))return 'Maintenance';
+  if(s.includes('handed'))return 'Handed Over';
+  if(s.includes('scrap'))return 'Scrap';
+  return s.charAt(0).toUpperCase()+s.slice(1);
+}
+function allItems(){
+  return [...APP.dispensers.map(x=>({...x,category:'Dispenser',platform:''})),
+          ...APP.manualSetups.map(x=>({...x,category:'Manual'})),
+          ...APP.autoSetups.map(x=>({...x,category:'Automation'}))];
+}
+function countStatus(label){return allItems().filter(x=>getStatusLabel(x.status)===label).length;}
+
+function renderDashboard(){
+  const items=allItems();
+  const totalAll=APP.dispensers.length+APP.manualSetups.length+APP.autoSetups.length;
+  const counts={idle:countStatus('Idle'),testing:countStatus('Testing'),maintenance:countStatus('Maintenance'),handedover:countStatus('Handed Over'),scrap:countStatus('Scrap'),manual:APP.manualSetups.length,automation:APP.autoSetups.length};
+  const total=items.length||1;
+  const statCards=[
+    {key:'total',label:'Total Setups',val:totalAll,icon:'📦',cls:'s3-total',pct:100,sub:'Dispensers + Manual + Automation'},
+    {key:'idle',label:'Idle',val:counts.idle,icon:'✅',cls:'s3-idle',pct:Math.round(counts.idle/total*100),sub:Math.round(counts.idle/total*100)+'% of total setups'},
+    {key:'testing',label:'Testing / Running',val:counts.testing,icon:'🔵',cls:'s3-testing',pct:Math.round(counts.testing/total*100),sub:Math.round(counts.testing/total*100)+'% of total setups'},
+    {key:'maintenance',label:'Under Maintenance',val:counts.maintenance,icon:'🔧',cls:'s3-maintenance',pct:Math.round(counts.maintenance/total*100),sub:Math.round(counts.maintenance/total*100)+'% of total setups'},
+    {key:'handedover',label:'Handed Over',val:counts.handedover,icon:'🟣',cls:'s3-handedover',pct:Math.round(counts.handedover/total*100),sub:Math.round(counts.handedover/total*100)+'% of total setups'},
+    {key:'scrap',label:'Scrap',val:counts.scrap,icon:'🔴',cls:'s3-scrap',pct:Math.round(counts.scrap/total*100),sub:Math.round(counts.scrap/total*100)+'% of total setups'},
+    {key:'manual',label:'Manual Setups',val:counts.manual,icon:'🔩',cls:'s3-manual',pct:Math.round(counts.manual/total*100),sub:Math.round(counts.manual/total*100)+'% of total setups'},
+    {key:'automation',label:'Automation Setups',val:counts.automation,icon:'🤖',cls:'s3-automation',pct:Math.round(counts.automation/total*100),sub:Math.round(counts.automation/total*100)+'% of total setups'}
+  ];
+  document.getElementById('stat3d-grid').innerHTML=statCards.map((c,i)=>`
+    <div class="stat3d-card ${c.cls}" onclick="openStatDetailPage('${c.key}')" data-key="${c.key}">
+      <div class="s3-glow"></div><div class="s3-glow2"></div><div class="s3-shimmer"></div>
+      <div class="s3-icon-bg">${c.icon}</div>
+      <div class="s3-rank">#${i+1}</div>
+      <div class="s3-label">${c.label}</div>
+      <div class="s3-val">${c.val}</div>
+      <div class="s3-sub">${c.sub||''}</div>
+      <div class="s3-bar-wrap"><div class="s3-bar-fill" style="width:${c.pct}%"></div></div>
+      <div class="s3-click-hint">👆 Click for details</div>
+      <div class="s3-corner">→</div>
+    </div>`).join('');
+  document.querySelectorAll('.stat3d-card').forEach(card=>{
+    card.addEventListener('mousemove',e=>{
+      const rect=card.getBoundingClientRect();
+      const x=e.clientX-rect.left,y=e.clientY-rect.top;
+      const cx=rect.width/2,cy=rect.height/2;
+      const rx=(y-cy)/10,ry=(cx-x)/10;
+      card.style.transform='perspective(1000px) rotateX('+rx+'deg) rotateY('+ry+'deg) translateZ(20px) scale(1.03)';
+    });
+    card.addEventListener('mouseleave',()=>{card.style.transform='perspective(1000px) rotateX(0) rotateY(0) translateZ(0) scale(1)';});
+    card.addEventListener('mousedown',()=>{card.style.transform='perspective(1000px) rotateX(0) rotateY(0) translateZ(4px) scale(.98)';});
+    card.addEventListener('mouseup',()=>{card.style.transform='perspective(1000px) rotateX(0) rotateY(0) translateZ(0) scale(1)';});
+  });
+  renderStatusChart(counts,total);renderCatSplit(items);renderDashSetups();updateBadges();
+}
+
+function renderStatusChart(counts,total){
+  const bars=[{label:'Idle',val:counts.idle,color:'#10b981'},{label:'Test/Run',val:counts.testing,color:'#3b82f6'},{label:'Maint.',val:counts.maintenance,color:'#f59e0b'},{label:'Handed',val:counts.handedover,color:'#8b5cf6'},{label:'Scrap',val:counts.scrap,color:'#ef4444'}];
+  const maxVal=Math.max(...bars.map(b=>b.val),1);
+  document.getElementById('status-chart').innerHTML=bars.map(b=>`<div class="chart-col"><div class="bar-val" style="color:${b.color}">${b.val}</div><div class="bar" style="height:${Math.max(4,b.val/maxVal*110)}px;background:${b.color};box-shadow:0 4px 14px ${b.color}55;"></div><div class="bar-lbl">${b.label}</div></div>`).join('');
+}
+function renderCatSplit(items){
+  const cats={Dispenser:0,Manual:0,Automation:0};
+  items.forEach(x=>cats[x.category]=(cats[x.category]||0)+1);
+  const colors={Dispenser:'#f97316',Manual:'#6366f1',Automation:'#14b8a6'};
+  document.getElementById('cat-split').innerHTML=Object.entries(cats).map(([k,v])=>`<div style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="font-weight:600;font-size:13px;">${k}</span><span style="font-weight:800;font-size:13px;color:${colors[k]}">${v}</span></div><div style="height:9px;background:var(--border);border-radius:5px;overflow:hidden;"><div style="height:100%;width:${items.length?v/items.length*100:0}%;background:${colors[k]};border-radius:5px;transition:.8s;"></div></div></div>`).join('');
+}
+let dashFilter='all';
+function setDashFilter(f,el){dashFilter=f;document.querySelectorAll('#tab-dashboard .filter-btn').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');renderDashSetups();}
+function renderDashSetups(){
+  let items=allItems();
+  const q=(document.getElementById('dash-search')||{}).value||'';
+  if(q)items=items.filter(x=>(x.name||'').toLowerCase().includes(q.toLowerCase())||(x.platform||'').toLowerCase().includes(q.toLowerCase())||(x.owner||'').toLowerCase().includes(q.toLowerCase()));
+  if(dashFilter!=='all'){const fl=dashFilter.toLowerCase();if(['idle','testing','maintenance','handed over','scrap'].includes(fl))items=items.filter(x=>getStatusLabel(x.status).toLowerCase()===fl);else if(fl==='manual')items=items.filter(x=>x.category==='Manual');else if(fl==='automation')items=items.filter(x=>x.category==='Automation');}
+  document.getElementById('dash-tbody').innerHTML=items.length?items.map(x=>`<tr><td><b>${x.name||'—'}</b></td><td><span style="background:var(--card2);padding:3px 10px;border-radius:10px;font-size:11px;font-weight:600;border:1px solid var(--border);">${x.category}</span></td><td>${x.platform||'—'}</td><td>${statusBadge(x.status)}</td><td>${x.owner||'—'}</td></tr>`).join(''):`<tr><td colspan="5"><div class="empty-state" style="padding:30px;"><div class="es-icon">🔍</div><p>No setups found.</p></div></td></tr>`;
+}
+
+// ============================================================
+// STAT DETAIL PAGE
+// ============================================================
+function openStatDetailPage(key){
+  const labels={total:'All',idle:'Idle',testing:'Testing / Running',maintenance:'Under Maintenance',handedover:'Handed Over',scrap:'Scrap',manual:'Manual Setups',automation:'Automation Setups'};
+  const icons={total:'📦',idle:'✅',testing:'🔵',maintenance:'🔧',handedover:'🟣',scrap:'🔴',manual:'🔩',automation:'🤖'};
+  const bgColors={total:'linear-gradient(135deg,#1e3a8a,#2563eb)',idle:'linear-gradient(135deg,#065f46,#10b981)',testing:'linear-gradient(135deg,#1e40af,#3b82f6)',maintenance:'linear-gradient(135deg,#92400e,#f59e0b)',handedover:'linear-gradient(135deg,#5b21b6,#8b5cf6)',scrap:'linear-gradient(135deg,#991b1b,#ef4444)',manual:'linear-gradient(135deg,#9a3412,#f97316)',automation:'linear-gradient(135deg,#134e4a,#14b8a6)'};
+  document.getElementById('sd-hero-icon').style.background=bgColors[key];
+  document.getElementById('sd-hero-icon').textContent=icons[key];
+  document.getElementById('sd-hero-title').textContent=labels[key]+' Setups';
+  let items=allItems();
+  if(key==='total'){}
+  else if(key==='manual')items=items.filter(x=>x.category==='Manual');
+  else if(key==='automation')items=items.filter(x=>x.category==='Automation');
+  else items=items.filter(x=>getStatusLabel(x.status).toLowerCase()===labels[key].toLowerCase().replace(' / running','').replace('under ',''));
+  document.getElementById('sd-hero-sub').textContent=items.length+' setup'+(items.length!==1?'s':'')+' in this category';
+  document.getElementById('sd-content').innerHTML=items.length?`<div class="tbl-wrap"><table><thead><tr><th>#</th><th>Name</th><th>Category</th><th>Platform</th><th>Status</th><th>Owner</th><th>QAR #</th></tr></thead><tbody>${items.map((x,i)=>`<tr><td style="color:var(--text2);font-weight:700">${i+1}</td><td><b>${x.name||'—'}</b></td><td><span style="background:var(--card2);padding:3px 10px;border-radius:10px;font-size:11px;font-weight:600;border:1px solid var(--border);">${x.category}</span></td><td>${x.platform||'—'}</td><td>${statusBadge(x.status)}</td><td>${x.owner||'—'}</td><td>${x.qar||'—'}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty-state"><div class="es-icon">${icons[key]}</div><h3>No Setups Found</h3><p>No setups in "${labels[key]}" category.</p></div>`;
+  switchTab('stat-detail');
+}
+
+// ============================================================
+// STATUS BADGE
+// ============================================================
+function statusBadge(s){
+  if(!s)s='Idle';const sl=s.toLowerCase();
+  let cls='badge-idle';
+  if(sl.includes('test')||sl.includes('running'))cls='badge-testing';
+  else if(sl.includes('maint'))cls='badge-maintenance';
+  else if(sl.includes('handed'))cls='badge-handedover';
+  else if(sl.includes('scrap'))cls='badge-scrap';
+  const dots={'badge-idle':'pulse-green','badge-testing':'pulse-blue','badge-maintenance':'pulse-yellow','badge-handedover':'pulse-purple','badge-scrap':'pulse-red'};
+  return '<span class="badge '+cls+'"><span class="pulse '+(dots[cls]||'pulse-green')+'"></span>'+s+'</span>';
+}
+
+// ============================================================
+// DISPENSERS
+// ============================================================
+function renderDispTable(){
+  const q=(document.getElementById('disp-search')||{}).value||'';
+  const fo=(document.getElementById('flt-owner')||{}).value||'';
+  const fp=(document.getElementById('flt-pump')||{}).value||'';
+  const fc=(document.getElementById('flt-config')||{}).value||'';
+  const fs=(document.getElementById('flt-status')||{}).value||'';
+  let rows=APP.dispensers;
+  if(q)rows=rows.filter(r=>(r.name||'').toLowerCase().includes(q.toLowerCase())||(r.serial||'').toLowerCase().includes(q.toLowerCase()));
+  if(fo)rows=rows.filter(r=>r.owner===fo);
+  if(fp)rows=rows.filter(r=>r.pump===fp);
+  if(fc)rows=rows.filter(r=>r.config===fc);
+  if(fs)rows=rows.filter(r=>r.status===fs);
+  const ownerSel=document.getElementById('flt-owner');
+  if(ownerSel){const cur=ownerSel.value;const owners=[...new Set(APP.dispensers.map(d=>d.owner).filter(Boolean))];ownerSel.innerHTML='<option value="">All</option>'+owners.map(o=>'<option '+(o===cur?'selected':'')+'>'+o+'</option>').join('');}
+  document.getElementById('disp-tbody').innerHTML=rows.length?rows.map((r,i)=>{
+    const isPending=APP.pendingApprovals.some(a=>a.targetId===r.id&&a.type==='dispenser'&&a.status==='pending');
+    return '<tr style="'+(isPending?'opacity:.65;background:rgba(245,158,11,.04);':'')+'"><td style="color:var(--text2);font-weight:700">'+(i+1)+'</td><td style="font-weight:700;color:var(--accent)">'+(r.serial||'—')+'</td><td><b>'+(r.name||'—')+'</b>'+(isPending?'<span style="margin-left:8px;font-size:10px;background:linear-gradient(135deg,#fef3c7,#fde68a);color:#78350f;padding:2px 8px;border-radius:10px;border:1px solid #fbbf24;font-weight:700;">⏳ Pending Delete Approval</span>':'')+'</td><td>'+(r.owner||'—')+'</td><td><span style="background:var(--card2);padding:3px 9px;border-radius:8px;font-size:11px;font-weight:600;border:1px solid var(--border);">'+(r.pump||'—')+'</span></td><td><span style="background:var(--card2);padding:3px 9px;border-radius:8px;font-size:11px;font-weight:600;border:1px solid var(--border);">'+(r.config||'—')+'</span></td><td>'+(r.location||'—')+'</td><td>'+statusBadge(r.status)+'</td><td>'+(isPending?'<span style="font-size:11px;color:var(--yellow);font-weight:700;">⏳ Awaiting Approval</span>':'<button class="edit-btn" onclick="openEditDispenserModal(\''+r.id+'\')">✏️ Edit</button><button class="del-btn" style="margin-left:4px;" onclick="requestDelete(\''+r.id+'\',\'dispenser\')">🗑️</button>')+'</td></tr>';
+  }).join(''):`<tr><td colspan="9"><div class="empty-state" style="padding:30px;"><div class="es-icon">⛽</div><h3>No Dispensers Yet</h3><p>Click "+ Add Dispenser" to get started.</p></div></td></tr>`;
+}
+function openAddDispenserModal(){
+  document.getElementById('adm-title').textContent='Add Dispenser';
+  document.getElementById('adm-edit-serial').value='';
+  document.getElementById('adm-serial').value='';
+  document.getElementById('adm-name').value='';
+  document.getElementById('adm-location').value='';
+  document.getElementById('adm-status').value='Idle';
+  document.getElementById('adm-pump').value='Suction';
+  document.getElementById('adm-config').value='MONO';
+  populateOwnerDropdown('adm-owner');
+  openModal('modal-add-disp');
+}
+function openEditDispenserModal(id){
+  const d=APP.dispensers.find(x=>x.id===id);
+  if(!d)return;
+  document.getElementById('adm-title').textContent='Edit Dispenser';
+  document.getElementById('adm-edit-serial').value=id;
+  document.getElementById('adm-serial').value=d.serial||'';
+  document.getElementById('adm-name').value=d.name||'';
+  document.getElementById('adm-pump').value=d.pump||'Suction';
+  document.getElementById('adm-config').value=d.config||'MONO';
+  document.getElementById('adm-location').value=d.location||'';
+  document.getElementById('adm-status').value=d.status||'Idle';
+  populateOwnerDropdown('adm-owner',d.owner);
+  openModal('modal-add-disp');
+}
+async function saveDispenser(){
+  const serial=document.getElementById('adm-serial').value.trim();
+  const name=document.getElementById('adm-name').value.trim();
+  if(!serial||!name){toast('Serial Number and Name are required','error');return;}
+  const editId=document.getElementById('adm-edit-serial').value;
+  const data={serial,name,owner:document.getElementById('adm-owner').value,pump:document.getElementById('adm-pump').value,config:document.getElementById('adm-config').value,location:document.getElementById('adm-location').value,status:document.getElementById('adm-status').value};
+  if(editId){
+    const existing=APP.dispensers.find(x=>x.id===editId);
+    if(existing){Object.assign(existing,data);await dbPut('dispensers',existing);}
+    addHistory('update','Updated dispenser: '+name+' ('+serial+')','update');
+    toast('✅ Dispenser "'+name+'" updated','success');
+  } else {
+    const created=await dbAdd('dispensers',data);
+    APP.dispensers.push(created);
+    addHistory('add','Added dispenser: '+name+' ('+serial+')','add');
+    toast('✅ Dispenser "'+name+'" added','success');
+  }
+  closeModal('modal-add-disp');renderDispTable();renderDashboard();updateBadges();
+}
+
+// ============================================================
+// MANUAL / AUTO SETUPS
+// ============================================================
+function getPlatformIcon(plat){const icons={GEP:'🏭',Latitude:'🌐',Sprint:'🏃',Frontier:'🏁',Other:'🔩'};return icons[plat]||'🔧';}
+
+function renderManualPlatform(plat){
+  const cont=document.getElementById('manual-platform-'+plat);if(!cont)return;
+  const setups=APP.manualSetups.filter(x=>x.platform===plat).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  cont.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;"><div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px;">'+getPlatformIcon(plat)+' '+plat+' Platform — Manual Test Setups</div><button class="add-new-btn" onclick="openAddSetupModal(\'manual\',\''+plat+'\')">+ Add Setup</button></div>'+
+  (setups.length?setups.map(s=>{
+    const hwCount=APP.hwswDetails.filter(h=>h.setupId===s.id&&h.setupType==='manual').length;
+    const isPending=APP.pendingApprovals.some(a=>a.targetId===s.id&&a.type==='manual'&&a.status==='pending');
+    return '<div class="setup-list-card'+(isPending?' pending-delete-card':'')+'" onclick="openHwSwModal(\''+s.id+'\',\'manual\')" style="'+(isPending?'border-color:#fbbf24;opacity:.7;position:relative;':'')+'">'+
+      (isPending?'<div style="position:absolute;top:0;left:0;right:0;background:linear-gradient(135deg,#fef3c7,#fde68a);border-radius:12px 12px 0 0;padding:4px 14px;font-size:10px;font-weight:700;color:#78350f;border-bottom:1px solid #fbbf24;">⏳ Pending Delete Approval</div>':'')+
+      '<div class="slc-num" style="background:linear-gradient(135deg,#3b82f6,#6366f1);'+(isPending?'margin-top:22px;':'')+'">'+
+      (s.autoName||'TS').replace(/^(GEP|LAT|SPR|FRT|OTH) TS /,'')+
+      '</div><div class="slc-info" style="'+(isPending?'margin-top:22px;':'')+'"><h4>'+(s.name||s.autoName)+'</h4><p>Owner: '+(s.owner||'—')+' &nbsp;|&nbsp; QAR: '+(s.qar||'—')+'</p>'+
+      '<div class="slc-meta">'+statusBadge(s.status)+
+      (s.startDate?'<span class="slc-chip">🗓 Start: '+s.startDate+'</span>':'')+
+      (s.endDate?'<span class="slc-chip">🗓 End: '+s.endDate+'</span>':'')+
+      (s.releaseDate?'<span class="slc-chip">💾 SW: '+s.releaseDate+'</span>':'')+
+      (hwCount>0?'<span class="slc-hw-badge">🔬 '+hwCount+' HW/SW '+(hwCount>1?'entries':'entry')+'</span>':'<span style="font-size:10.5px;color:var(--text2);">Click to add H/W &amp; S/W details</span>')+
+      '</div></div><div class="slc-actions" onclick="event.stopPropagation()">'+
+      (isPending?'<span style="font-size:11px;color:var(--yellow);font-weight:700;">⏳ Awaiting Approval</span>':
+        '<button class="detail-btn" onclick="openHwSwModal(\''+s.id+'\',\'manual\')">🔬 Details</button>'+
+        '<button class="edit-btn" onclick="openEditSetupModal(\''+s.id+'\',\'manual\')">✏️</button>'+
+        '<button class="del-btn" onclick="requestDelete(\''+s.id+'\',\'manual\')">🗑️</button>')+
+      '</div></div>';
+  }).join(''):'<div class="empty-state"><div class="es-icon">🔧</div><h3>No Setups Yet</h3><p>Click "+ Add Setup" to create your first manual test setup.</p></div>');
+}
+
+function renderAutoPlatform(plat){
+  const cont=document.getElementById('auto-platform-'+plat);if(!cont)return;
+  const setups=APP.autoSetups.filter(x=>x.platform===plat).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  cont.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;"><div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px;">'+getPlatformIcon(plat)+' '+plat+' Platform — Automation Test Setups</div><button class="add-new-btn" onclick="openAddSetupModal(\'auto\',\''+plat+'\')">+ Add Setup</button></div>'+
+  (setups.length?setups.map(s=>{
+    const hwCount=APP.hwswDetails.filter(h=>h.setupId===s.id&&h.setupType==='auto').length;
+    const isPending=APP.pendingApprovals.some(a=>a.targetId===s.id&&a.type==='auto'&&a.status==='pending');
+    return '<div class="setup-list-card'+(isPending?' pending-delete-card':'')+'" onclick="openHwSwModal(\''+s.id+'\',\'auto\')" style="'+(isPending?'border-color:#fbbf24;opacity:.7;position:relative;':'')+'">'+
+      (isPending?'<div style="position:absolute;top:0;left:0;right:0;background:linear-gradient(135deg,#fef3c7,#fde68a);border-radius:12px 12px 0 0;padding:4px 14px;font-size:10px;font-weight:700;color:#78350f;border-bottom:1px solid #fbbf24;">⏳ Pending Delete Approval</div>':'')+
+      '<div class="slc-num" style="background:linear-gradient(135deg,#10b981,#14b8a6);'+(isPending?'margin-top:22px;':'')+'">'+
+      (s.autoName||'AS').replace(/^(GEP|LAT|SPR|FRT|OTH) AS /,'')+
+      '</div><div class="slc-info" style="'+(isPending?'margin-top:22px;':'')+'"><h4>'+(s.name||s.autoName)+'</h4><p>Owner: '+(s.owner||'—')+' &nbsp;|&nbsp; QAR: '+(s.qar||'—')+'</p>'+
+      '<div class="slc-meta">'+statusBadge(s.status)+
+      (s.startDate?'<span class="slc-chip">🗓 Start: '+s.startDate+'</span>':'')+
+      (s.endDate?'<span class="slc-chip">🗓 End: '+s.endDate+'</span>':'')+
+      (s.releaseDate?'<span class="slc-chip">💾 SW: '+s.releaseDate+'</span>':'')+
+      (hwCount>0?'<span class="slc-hw-badge">🔬 '+hwCount+' HW/SW '+(hwCount>1?'entries':'entry')+'</span>':'<span style="font-size:10.5px;color:var(--text2);">Click to add H/W &amp; S/W details</span>')+
+      '</div></div><div class="slc-actions" onclick="event.stopPropagation()">'+
+      (isPending?'<span style="font-size:11px;color:var(--yellow);font-weight:700;">⏳ Awaiting Approval</span>':
+        '<button class="detail-btn" onclick="openHwSwModal(\''+s.id+'\',\'auto\')">🔬 Details</button>'+
+        '<button class="edit-btn" onclick="openEditSetupModal(\''+s.id+'\',\'auto\')">✏️</button>'+
+        '<button class="del-btn" onclick="requestDelete(\''+s.id+'\',\'auto\')">🗑️</button>')+
+      '</div></div>';
+  }).join(''):'<div class="empty-state"><div class="es-icon">🤖</div><h3>No Setups Yet</h3><p>Click "+ Add Setup" to create your first automation test setup.</p></div>');
+}
+
+function getNextAutoName(type,plat){
+  const prefix=type==='manual'?MANUAL_PREFIX[plat]:AUTO_PREFIX[plat];
+  const existing=type==='manual'?APP.manualSetups.filter(x=>x.platform===plat):APP.autoSetups.filter(x=>x.platform===plat);
+  const nums=existing.map(x=>{const m=(x.autoName||'').match(/(\d+)$/);return m?parseInt(m[1]):0;});
+  const next=(nums.length?Math.max(...nums):0)+1;
+  return prefix+' '+next;
+}
+function openAddSetupModal(type,plat){
+  document.getElementById('asm-type').value=type;
+  document.getElementById('asm-platform').value=plat;
+  document.getElementById('asm-edit-id').value='';
+  document.getElementById('asm-title').textContent='Add '+(type==='manual'?'Manual':'Automation')+' Setup — '+plat;
+  document.getElementById('asm-autoname').value=getNextAutoName(type,plat);
+  document.getElementById('asm-qar').value='';
+  document.getElementById('asm-reldate').value='';
+  document.getElementById('asm-startdate').value='';
+  document.getElementById('asm-enddate').value='';
+  document.getElementById('asm-status').value='Idle';
+  document.getElementById('asm-notes').value='';
+  populateOwnerDropdown('asm-owner');
+  openModal('modal-add-setup');
+}
+function openEditSetupModal(id,type){
+  const arr=type==='manual'?APP.manualSetups:APP.autoSetups;
+  const s=arr.find(x=>x.id===id);if(!s)return;
+  document.getElementById('asm-type').value=type;
+  document.getElementById('asm-platform').value=s.platform;
+  document.getElementById('asm-edit-id').value=id;
+  document.getElementById('asm-title').textContent='Edit Setup — '+s.autoName;
+  document.getElementById('asm-autoname').value=s.autoName;
+  document.getElementById('asm-qar').value=s.qar||'';
+  document.getElementById('asm-reldate').value=s.releaseDate||'';
+  document.getElementById('asm-startdate').value=s.startDate||'';
+  document.getElementById('asm-enddate').value=s.endDate||'';
+  document.getElementById('asm-status').value=s.status||'Idle';
+  document.getElementById('asm-notes').value=s.notes||'';
+  populateOwnerDropdown('asm-owner',s.owner);
+  openModal('modal-add-setup');
+}
+async function saveSetup(){
+  const type=document.getElementById('asm-type').value;
+  const plat=document.getElementById('asm-platform').value;
+  const editId=document.getElementById('asm-edit-id').value;
+  const autoName=document.getElementById('asm-autoname').value;
+  const data={platform:plat,autoName,name:autoName,qar:document.getElementById('asm-qar').value,owner:document.getElementById('asm-owner').value,releaseDate:document.getElementById('asm-reldate').value,startDate:document.getElementById('asm-startdate').value,endDate:document.getElementById('asm-enddate').value,status:document.getElementById('asm-status').value,notes:document.getElementById('asm-notes').value,createdAt:Date.now()};
+  const store=type==='manual'?'manualSetups':'autoSetups';
+  const arr=type==='manual'?APP.manualSetups:APP.autoSetups;
+  if(editId){
+    const existing=arr.find(x=>x.id===editId);
+    if(existing){Object.assign(existing,data);await dbPut(store,existing);}
+    addHistory('update','Updated '+type+' setup: '+autoName+' ('+plat+')','update');
+    toast('✅ Setup "'+autoName+'" updated','success');
+  } else {
+    const created=await dbAdd(store,data);arr.push(created);
+    addHistory('add','Added '+type+' setup: '+autoName+' ('+plat+' platform)','add');
+    toast('✅ Setup "'+autoName+'" added','success');
+  }
+  closeModal('modal-add-setup');
+  if(type==='manual')renderManualPlatform(plat);else renderAutoPlatform(plat);
+  renderDashboard();updateBadges();
+}
+
+// ============================================================
+// HW/SW DETAILS
+// ============================================================
+function openHwSwModal(setupId,setupType){
+  const arr=setupType==='manual'?APP.manualSetups:APP.autoSetups;
+  const s=arr.find(x=>x.id===setupId);if(!s)return;
+  document.getElementById('hwsw-setup-id').value=setupId;
+  document.getElementById('hwsw-setup-type').value=setupType;
+  document.getElementById('hwsw-modal-title').textContent='H/W & S/W Details — '+s.autoName;
+  document.getElementById('hw-name').value='';document.getElementById('hw-rev').value='';
+  document.getElementById('sw-ver').value='';document.getElementById('sw-chk').value='';
+  document.getElementById('hw-remarks').value='';
+  renderHwSwExisting(setupId,setupType);openModal('modal-hwsw');
+}
+function renderHwSwExisting(setupId,setupType){
+  const entries=APP.hwswDetails.filter(h=>h.setupId===setupId&&h.setupType===setupType);
+  const cont=document.getElementById('hwsw-existing-list');
+  if(!entries.length){cont.innerHTML='<div style="text-align:center;padding:20px;color:var(--text2);background:var(--card2);border-radius:12px;border:1.5px dashed var(--border);"><div style="font-size:28px;margin-bottom:8px;">🔬</div><p style="font-size:13px;">No hardware/software entries yet.</p></div>';return;}
+  cont.innerHTML='<div style="font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;">Saved Entries ('+entries.length+')</div>'+
+    entries.map((h,i)=>'<div class="hwsw-entry"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h5 style="margin:0;">Entry #'+(i+1)+' — '+h.hwName+'</h5><button class="del-btn" onclick="deleteHwSw(\''+h.id+'\',\''+setupId+'\',\''+setupType+'\')" style="padding:4px 10px;font-size:10px;">✕ Delete</button></div><div class="hwsw-grid"><div class="hwsw-item"><label>Hardware Name</label><span>'+(h.hwName||'—')+'</span></div><div class="hwsw-item"><label>HW Revision</label><span>'+(h.hwRevision||'—')+'</span></div><div class="hwsw-item"><label>SW Version</label><span>'+(h.swVersion||'—')+'</span></div><div class="hwsw-item"><label>SW Checksum</label><span>'+(h.swChecksum||'—')+'</span></div>'+(h.remarks?'<div class="hwsw-item" style="grid-column:1/-1;"><label>Remarks</label><span>'+h.remarks+'</span></div>':'')+'<div class="hwsw-item"><label>Saved At</label><span style="font-size:11px;color:var(--text2);">'+(h.savedAt||'—')+'</span></div></div></div>').join('');
+}
+async function saveHwSwEntry(){
+  const setupId=document.getElementById('hwsw-setup-id').value;
+  const setupType=document.getElementById('hwsw-setup-type').value;
+  const hwName=document.getElementById('hw-name').value.trim();
+  if(!hwName){toast('Hardware Name is required','error');return;}
+  const entry={setupId,setupType,hwName,hwRevision:document.getElementById('hw-rev').value,swVersion:document.getElementById('sw-ver').value,swChecksum:document.getElementById('sw-chk').value,remarks:document.getElementById('hw-remarks').value,savedAt:new Date().toLocaleString()};
+  const created=await dbAdd('hwswDetails',entry);APP.hwswDetails.push(created);
+  document.getElementById('hw-name').value='';document.getElementById('hw-rev').value='';
+  document.getElementById('sw-ver').value='';document.getElementById('sw-chk').value='';
+  document.getElementById('hw-remarks').value='';
+  renderHwSwExisting(setupId,setupType);
+  if(setupType==='manual')renderManualPlatform(APP.currentManualPlatform);else renderAutoPlatform(APP.currentAutoPlatform);
+  addHistory('add','Added H/W & S/W entry ('+hwName+')','add');
+  toast('✅ H/W & S/W entry saved','success');
+}
+async function deleteHwSw(hwId,setupId,setupType){
+  const idx=APP.hwswDetails.findIndex(h=>h.id===hwId);
+  if(idx>=0){APP.hwswDetails.splice(idx,1);await dbDelete('hwswDetails',hwId);}
+  renderHwSwExisting(setupId,setupType);
+  if(setupType==='manual')renderManualPlatform(APP.currentManualPlatform);else renderAutoPlatform(APP.currentAutoPlatform);
+  toast('H/W & S/W entry removed','info');
+}
+
+// ============================================================
+// DELETE WITH APPROVAL
+// ============================================================
+function requestDelete(id,type){
+  document.getElementById('del-target-id').value=id;
+  document.getElementById('del-target-type').value=type;
+  document.getElementById('del-reason-select').value='';
+  document.getElementById('del-reason-notes').value='';
+  openModal('modal-delete-reason');
+}
+async function submitDeleteRequest(){
+  const id=document.getElementById('del-target-id').value;
+  const type=document.getElementById('del-target-type').value;
+  const reason=document.getElementById('del-reason-select').value;
+  if(!reason){toast('Please select a reason for deletion','error');return;}
+  const notes=document.getElementById('del-reason-notes').value;
+  let itemName='Unknown';
+  if(type==='dispenser'){const d=APP.dispensers.find(x=>x.id===id);if(d)itemName=d.name+' ('+d.serial+')';}
+  else if(type==='manual'){const m=APP.manualSetups.find(x=>x.id===id);if(m)itemName=m.autoName+' ('+m.platform+')';}
+  else if(type==='auto'){const a=APP.autoSetups.find(x=>x.id===id);if(a)itemName=a.autoName+' ('+a.platform+')';}
+  const req={targetId:id,type,itemName,reason,notes,requestedBy:APP.currentUser.name,requestedAt:new Date().toLocaleString(),timestamp:Date.now(),status:'pending'};
+  const created=await dbAdd('pendingApprovals',req);APP.pendingApprovals.unshift(created);
+  addHistory('remove','Delete request for: '+itemName+' — '+reason,'remove');
+  closeModal('modal-delete-reason');
+  toast('⚠️ Delete request submitted for admin approval','warning');updateBadges();
+}
+
+// ============================================================
+// APPROVALS
+// ============================================================
+function renderApprovals(){
+  const list=document.getElementById('approvals-list');
+  if(!APP.currentUser||APP.currentUser.role!=='Admin'){list.innerHTML='<div class="empty-state"><div class="es-icon">🔒</div><h3>Admin Access Required</h3></div>';return;}
+  const pending=APP.pendingApprovals.filter(a=>a.status==='pending');
+  if(!pending.length){list.innerHTML='<div class="card"><div class="empty-state"><div class="es-icon">✅</div><h3>All Clear!</h3><p>No pending delete approvals at this time.</p></div></div>';return;}
+  list.innerHTML=pending.map(a=>`<div class="approval-card"><h4>🗑️ Delete Request: <b>${a.itemName}</b></h4><p>Type: <b>${a.type}</b> &nbsp;|&nbsp; Requested by: <b>${a.requestedBy}</b> &nbsp;|&nbsp; ${a.requestedAt}</p><div class="reason-badge">📋 ${a.reason}</div>${a.notes?'<p style="font-size:12px;margin-top:6px;color:var(--text2);">Notes: '+a.notes+'</p>':''}<textarea id="appr-comment-${a.id}" placeholder="Admin comment (required for rejection)..."></textarea><div class="ac-actions"><button class="btn btn-success" onclick="processApproval('${a.id}','approve')">✅ Approve & Delete</button><button class="btn btn-danger" onclick="processApproval('${a.id}','reject')">❌ Reject</button></div></div>`).join('');
+}
+async function processApproval(approvalId,action){
+  const appr=APP.pendingApprovals.find(a=>a.id===approvalId);if(!appr)return;
+  const comment=(document.getElementById('appr-comment-'+approvalId)||{}).value||'';
+  if(action==='reject'&&!comment){toast('Please provide a comment when rejecting','error');return;}
+  appr.status=action==='approve'?'approved':'rejected';appr.adminComment=comment;appr.processedAt=new Date().toLocaleString();
+  await dbPut('pendingApprovals',appr);
+  if(action==='approve'){
+    if(appr.type==='dispenser'){const idx=APP.dispensers.findIndex(x=>x.id===appr.targetId);if(idx>=0){APP.dispensers.splice(idx,1);await dbDelete('dispensers',appr.targetId);}}
+    else if(appr.type==='manual'){const idx=APP.manualSetups.findIndex(x=>x.id===appr.targetId);if(idx>=0){APP.manualSetups.splice(idx,1);await dbDelete('manualSetups',appr.targetId);}}
+    else if(appr.type==='auto'){const idx=APP.autoSetups.findIndex(x=>x.id===appr.targetId);if(idx>=0){APP.autoSetups.splice(idx,1);await dbDelete('autoSetups',appr.targetId);}}
+    addHistory('approve','Admin '+APP.currentUser.name+' APPROVED deletion of: '+appr.itemName,'approve');
+    toast('✅ Deletion approved and executed','success');
+  } else {
+    addHistory('approve','Admin '+APP.currentUser.name+' REJECTED deletion of: '+appr.itemName+' — '+comment,'approve');
+    toast('❌ Deletion rejected','error');
+  }
+  const idx=APP.pendingApprovals.findIndex(a=>a.id===approvalId);if(idx>=0)APP.pendingApprovals.splice(idx,1);
+  renderApprovals();renderDashboard();renderDispTable();
+  PLATFORMS.forEach(p=>{renderManualPlatform(p);renderAutoPlatform(p);});updateBadges();
+}
+
+// ============================================================
+// RESOURCES
+// ============================================================
+function renderResources(){
+  const owners=[...new Set([...APP.dispensers.map(d=>d.owner),...APP.manualSetups.map(m=>m.owner),...APP.autoSetups.map(a=>a.owner)].filter(Boolean))];
+  const rows=owners.map(o=>{
+    const items=allItems().filter(x=>x.owner===o);
+    return {name:o,idle:items.filter(x=>getStatusLabel(x.status)==='Idle').length,testing:items.filter(x=>getStatusLabel(x.status)==='Testing').length,maintenance:items.filter(x=>getStatusLabel(x.status)==='Maintenance').length,handedover:items.filter(x=>getStatusLabel(x.status)==='Handed Over').length,scrap:items.filter(x=>getStatusLabel(x.status)==='Scrap').length,total:items.length};
+  });
+  document.getElementById('res-table-body').innerHTML=rows.length?rows.map(r=>`<tr><td><b>${r.name}</b></td><td><span style="font-size:11px;padding:3px 9px;background:var(--card2);border:1px solid var(--border);border-radius:8px;">${APP.users.find(u=>u.name===r.name)?.role||'User'}</span></td><td><span style="color:var(--green);font-weight:700">${r.idle}</span></td><td><span style="color:var(--accent);font-weight:700">${r.testing}</span></td><td><span style="color:var(--yellow);font-weight:700">${r.maintenance}</span></td><td><span style="color:var(--purple);font-weight:700">${r.handedover}</span></td><td><span style="color:var(--red);font-weight:700">${r.scrap}</span></td><td><b style="font-size:15px;">${r.total}</b></td></tr>`).join(''):`<tr><td colspan="8"><div class="empty-state" style="padding:30px;"><p>No resource data yet.</p></div></td></tr>`;
+  document.getElementById('res-cards').innerHTML=rows.map(r=>{
+    const init=r.name.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase();
+    const pct=r.total>0?Math.round((r.idle/r.total)*100):0;
+    return '<div class="res-card"><div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;"><div class="res-avatar">'+init+'</div><div class="res-info"><h3>'+r.name+'</h3><p>'+r.total+' assigned setup'+(r.total!==1?'s':'')+' &nbsp;·&nbsp; '+pct+'% idle</p></div></div><div style="height:6px;background:var(--border);border-radius:3px;margin-bottom:14px;overflow:hidden;"><div style="height:100%;width:'+pct+'%;background:var(--green);border-radius:3px;transition:.6s;"></div></div><div class="res-stats"><div class="res-stat"><div class="rs-val" style="color:var(--green)">'+r.idle+'</div><div class="rs-lbl">Idle</div></div><div class="res-stat"><div class="rs-val" style="color:var(--accent)">'+r.testing+'</div><div class="rs-lbl">Testing</div></div><div class="res-stat"><div class="rs-val" style="color:var(--yellow)">'+r.maintenance+'</div><div class="rs-lbl">Maint.</div></div><div class="res-stat"><div class="rs-val" style="color:var(--purple)">'+r.handedover+'</div><div class="rs-lbl">Handed</div></div><div class="res-stat"><div class="rs-val" style="color:var(--red)">'+r.scrap+'</div><div class="rs-lbl">Scrap</div></div></div></div>';
+  }).join('')||'';
+}
+function renderResourceItems(){
+  const q=(document.getElementById('res-search')||{}).value.toLowerCase()||'';
+  const typeFilter=(document.getElementById('res-filter-type')||{}).value||'';
+  let items=allItems();
+  if(q)items=items.filter(x=>(x.name||'').toLowerCase().includes(q)||(x.owner||'').toLowerCase().includes(q)||(x.serial||'').toLowerCase().includes(q));
+  if(typeFilter)items=items.filter(x=>x.category===typeFilter);
+  const list=document.getElementById('res-items-list');
+  if(!items.length){list.innerHTML='<div class="empty-state"><div class="es-icon">🔍</div><h3>No items found</h3></div>';return;}
+  list.innerHTML=items.map(x=>{
+    const iconCls=x.category==='Dispenser'?'d-icon':x.category==='Manual'?'m-icon':'a-icon';
+    const iconEmoji=x.category==='Dispenser'?'⛽':x.category==='Manual'?'🔧':'🤖';
+    return '<div class="rwi-card"><div class="rwi-icon '+iconCls+'">'+iconEmoji+'</div><div class="rwi-info"><h4>'+(x.name||'—')+'</h4><p>'+x.category+(x.platform?' &nbsp;·&nbsp; '+x.platform:'')+(x.serial?' &nbsp;·&nbsp; SN: '+x.serial:'')+'</p></div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'+statusBadge(x.status)+(x.owner?'<span class="rwi-owner">👤 '+x.owner+'</span>':'<span class="rwi-owner" style="color:var(--red);">No Owner</span>')+'</div></div>';
+  }).join('');
+}
+
+// ============================================================
+// HISTORY
+// ============================================================
+let histFilter='all';
+function setHistFilter(f,el){histFilter=f;document.querySelectorAll('#tab-history .filter-btn').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');renderHistory();}
+function renderHistory(){
+  let logs=APP.history;
+  const q=(document.getElementById('hist-search')||{}).value||'';
+  if(q)logs=logs.filter(l=>l.msg.toLowerCase().includes(q.toLowerCase()));
+  if(histFilter!=='all')logs=logs.filter(l=>l.type===histFilter);
+  const icons={add:'✅',update:'✏️',remove:'🗑️',login:'🔐',approve:'⚠️'};
+  document.getElementById('hist-list').innerHTML=logs.length?logs.map(l=>`<div class="log-entry log-${l.type}"><b>${icons[l.type]||'•'} ${l.msg}</b><div class="log-meta">🕐 ${l.time} &nbsp;·&nbsp; <span style="text-transform:uppercase;font-size:10px;">${l.type}</span></div></div>`).join(''):'<div class="empty-state"><div class="es-icon">🕐</div><h3>No History Yet</h3></div>';
+}
+async function addHistory(type,msg,cls){
+  const entry={type,msg,cls:cls||type,time:new Date().toLocaleString(),timestamp:Date.now()};
+  const created=await dbAdd('history',entry);entry.id=created.id;APP.history.unshift(entry);updateBadges();
+}
+async function clearHistory(){if(!confirm('Clear all history?'))return;await dbClear('history');APP.history=[];renderHistory();updateBadges();toast('History cleared','info');}
+function exportHistory(){const blob=new Blob([JSON.stringify(APP.history,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='HistoryLog_'+new Date().toISOString().slice(0,10)+'.json';a.click();}
+
+// ============================================================
+// USERS
+// ============================================================
+function renderUsers(){
+  if(!APP.currentUser||APP.currentUser.role!=='Admin')return;
+  document.getElementById('user-list').innerHTML=APP.users.map(u=>`<div class="user-row"><div class="res-avatar" style="width:40px;height:40px;font-size:13px;border-radius:12px;">${u.name.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase()}</div><div style="flex:1"><b style="font-size:13.5px">${u.name}</b><br><span style="font-size:11px;color:var(--text2)">@${u.username}</span></div>${u.role==='Admin'?'<span class="admin-tag">⭐ Admin</span>':'<span style="font-size:11px;color:var(--text2);background:var(--card2);padding:3px 10px;border-radius:10px;border:1px solid var(--border);">User</span>'}<button class="edit-btn" onclick="toggleRole('${u.id}')" style="font-size:11px;padding:5px 11px;">${u.role==='Admin'?'→ User':'→ Admin'}</button><button class="del-btn" style="font-size:11px;padding:5px 11px;" onclick="removeUser('${u.id}')">✕</button></div>`).join('');
+}
+async function addUser(){
+  const n=document.getElementById('new-name').value.trim();
+  const un=document.getElementById('new-uname').value.trim().toLowerCase();
+  const pw=document.getElementById('new-pass').value;
+  const r=document.getElementById('new-role').value;
+  const secQ=document.getElementById('new-secq').value;
+  const secA=document.getElementById('new-seca').value.trim();
+  if(!n||!un||!pw){toast('Please fill all fields','error');return;}
+  if(APP.users.find(u=>u.username===un)){toast('Username already exists','error');return;}
+  const created=await dbAdd('users',{username:un,password:pw,name:n,role:r,securityQuestion:secQ,securityAnswer:secA.toLowerCase()});
+  APP.users.push(created);
+  addHistory('add',APP.currentUser.name+' added user: '+n+' ('+r+')','add');
+  toast('✅ User "'+n+'" added','success');renderUsers();updateOwnerDropdowns();
+  document.getElementById('new-name').value='';document.getElementById('new-uname').value='';document.getElementById('new-pass').value='';document.getElementById('new-secq').value='';document.getElementById('new-seca').value='';
+}
+async function toggleRole(id){
+  const u=APP.users.find(x=>x.id===id);if(!u)return;
+  if(u.username===APP.currentUser.username){toast('Cannot change your own role','error');return;}
+  u.role=u.role==='Admin'?'User':'Admin';await dbPut('users',u);
+  addHistory('update',APP.currentUser.name+' changed '+u.name+'\'s role to '+u.role,'update');
+  toast('Role updated to '+u.role,'info');renderUsers();
+}
+async function removeUser(id){
+  const u=APP.users.find(x=>x.id===id);if(!u)return;
+  if(u.username===APP.currentUser.username){toast('Cannot remove yourself','error');return;}
+  APP.users.splice(APP.users.findIndex(x=>x.id===id),1);await dbDelete('users',id);
+  addHistory('remove',APP.currentUser.name+' removed user: '+u.name,'remove');
+  toast('🗑️ User "'+u.name+'" removed','info');renderUsers();updateOwnerDropdowns();
+}
+
+// ============================================================
+// OWNER DROPDOWNS
+// ============================================================
+function populateOwnerDropdown(elId,selected){
+  selected=selected||'';const el=document.getElementById(elId);if(!el)return;
+  const owners=APP.users.map(u=>u.name);
+  el.innerHTML='<option value="">-- Select Owner --</option>'+owners.map(o=>'<option '+(o===selected?'selected':'')+'>'+o+'</option>').join('');
+}
+function updateOwnerDropdowns(){
+  const owners=APP.users.map(u=>u.name);
+  ['adm-owner','asm-owner'].forEach(id=>{
+    const el=document.getElementById(id);if(!el)return;
+    const cur=el.value;
+    el.innerHTML='<option value="">-- Select Owner --</option>'+owners.map(o=>'<option '+(o===cur?'selected':'')+'>'+o+'</option>').join('');
+  });
+}
+
+// ============================================================
+// MODALS
+// ============================================================
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+
+// ============================================================
+// DARK MODE
+// ============================================================
+function toggleDark(){APP.darkMode=!APP.darkMode;document.body.classList.toggle('dark',APP.darkMode);document.getElementById('dark-icon').textContent=APP.darkMode?'☀️':'🌙';document.getElementById('dark-label').textContent=APP.darkMode?'Light Mode':'Dark Mode';}
+
+// ============================================================
+// IMPORT / EXPORT
+// ============================================================
+async function exportData(){
+  const data={dispensers:APP.dispensers,manualSetups:APP.manualSetups,autoSetups:APP.autoSetups,users:APP.users,history:APP.history,hwswDetails:APP.hwswDetails};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SQASmartTracker_'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  addHistory('update',APP.currentUser.name+' exported data','update');toast('✅ Data exported!','success');
+}
+async function importData(e){
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=async ev=>{
+    try{
+      const d=JSON.parse(ev.target.result);
+      if(d.dispensers){await dbClear('dispensers');APP.dispensers=[];for(const x of d.dispensers){const c=await dbAdd('dispensers',x);APP.dispensers.push(c);}}
+      if(d.manualSetups){await dbClear('manualSetups');APP.manualSetups=[];for(const x of d.manualSetups){const c=await dbAdd('manualSetups',x);APP.manualSetups.push(c);}}
+      if(d.autoSetups){await dbClear('autoSetups');APP.autoSetups=[];for(const x of d.autoSetups){const c=await dbAdd('autoSetups',x);APP.autoSetups.push(c);}}
+      if(d.hwswDetails){await dbClear('hwswDetails');APP.hwswDetails=[];for(const x of d.hwswDetails){const c=await dbAdd('hwswDetails',x);APP.hwswDetails.push(c);}}
+      addHistory('update',APP.currentUser.name+' imported data','update');toast('✅ Data imported!','success');renderAll();
+    }catch{toast('Invalid JSON file','error');}
+  };r.readAsText(f);
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function toast(msg,type){
+  type=type||'info';const t=document.createElement('div');
+  t.className='toast toast-'+type;t.textContent=msg;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(()=>t.style.opacity='0',3000);setTimeout(()=>t.remove(),3500);
+}
+
+// ============================================================
+// FORGOT PASSWORD / CREATE ACCOUNT
+// ============================================================
+function showForgotPassword(){
+  document.getElementById('forgot-modal').style.display='flex';
+  document.getElementById('fp-username').value='';document.getElementById('fp-answer').value='';document.getElementById('fp-newpass').value='';
+  document.getElementById('fp-question-wrap').style.display='none';document.getElementById('fp-newpass-wrap').style.display='none';document.getElementById('fp-error').style.display='none';
+}
+function closeForgotPassword(){document.getElementById('forgot-modal').style.display='none';}
+function loadSecurityQuestion(){
+  const un=document.getElementById('fp-username').value.trim().toLowerCase();
+  const user=APP.users.find(u=>u.username===un);
+  const wrap=document.getElementById('fp-question-wrap');const newWrap=document.getElementById('fp-newpass-wrap');
+  if(user&&user.securityQuestion){document.getElementById('fp-question-text').textContent=user.securityQuestion;wrap.style.display='block';newWrap.style.display='none';document.getElementById('fp-error').style.display='none';}
+  else{wrap.style.display='none';newWrap.style.display='none';}
+}
+async function verifySecurityAnswer(){
+  const un=document.getElementById('fp-username').value.trim().toLowerCase();
+  const ans=document.getElementById('fp-answer').value.trim().toLowerCase();
+  const newpass=document.getElementById('fp-newpass').value;
+  const errEl=document.getElementById('fp-error');
+  const user=APP.users.find(u=>u.username===un);
+  if(!user){errEl.textContent='User not found.';errEl.style.display='block';return;}
+  if(!user.securityQuestion){errEl.textContent='No security question set.';errEl.style.display='block';return;}
+  if((user.securityAnswer||'').toLowerCase()!==ans){errEl.textContent='Incorrect answer.';errEl.style.display='block';return;}
+  const newWrap=document.getElementById('fp-newpass-wrap');
+  if(newWrap.style.display==='none'){newWrap.style.display='block';errEl.style.display='none';return;}
+  if(!newpass||newpass.length<4){errEl.textContent='Password must be at least 4 characters.';errEl.style.display='block';return;}
+  user.password=newpass;await dbPut('users',user);
+  closeForgotPassword();toast('✅ Password reset successfully!','success');
+}
+function showCreateAccount(){
+  document.getElementById('create-account-modal').style.display='flex';
+  document.getElementById('ca-name').value='';document.getElementById('ca-username').value='';document.getElementById('ca-pass').value='';document.getElementById('ca-secq').value='';document.getElementById('ca-seca').value='';document.getElementById('ca-error').style.display='none';
+  document.getElementById('ca-name').oninput=function(){document.getElementById('ca-username').value=this.value.trim().toLowerCase().replace(/\s+/g,'.');};
+}
+function closeCreateAccount(){document.getElementById('create-account-modal').style.display='none';}
+async function submitCreateAccount(){
+  const name=document.getElementById('ca-name').value.trim();
+  const un=document.getElementById('ca-username').value.trim().toLowerCase();
+  const pw=document.getElementById('ca-pass').value;
+  const secQ=document.getElementById('ca-secq').value;
+  const secA=document.getElementById('ca-seca').value.trim();
+  const errEl=document.getElementById('ca-error');
+  if(!name||!un||!pw||!secQ||!secA){errEl.textContent='Please fill in all fields.';errEl.style.display='block';return;}
+  if(APP.users.find(u=>u.username===un)){errEl.textContent='Username already exists.';errEl.style.display='block';return;}
+  const created=await dbAdd('users',{username:un,password:pw,name,role:'User',securityQuestion:secQ,securityAnswer:secA.toLowerCase()});
+  APP.users.push(created);closeCreateAccount();
+  toast('✅ Account created! You can now log in as "'+un+'"','success');
+}
+
+// ============================================================
+// ADMIN POPUP
+// ============================================================
+function showAdminApprovalPopup(count){
+  const ex=document.getElementById('admin-approval-popup');if(ex)ex.remove();
+  const popup=document.createElement('div');popup.id='admin-approval-popup';
+  popup.style.cssText='position:fixed;inset:0;z-index:8999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);';
+  popup.innerHTML=`<div style="background:linear-gradient(135deg,#1a0a00,#2d1500,#1a0a00);border:2px solid #f59e0b;border-radius:28px;padding:44px 40px;max-width:480px;width:90%;box-shadow:0 0 80px rgba(245,158,11,.4),0 30px 80px rgba(0,0,0,.7);text-align:center;"><div style="font-size:58px;margin-bottom:16px;">⚠️</div><h2 style="color:#fbbf24;font-size:22px;font-weight:900;margin-bottom:10px;">Admin Alert</h2><p style="color:#fde68a;font-size:15px;font-weight:700;margin-bottom:8px;">${count} Pending Delete Approval${count>1?'s':''}</p><p style="color:#92400e;font-size:13px;margin-bottom:28px;">Items are waiting for your review before permanent deletion.</p><div style="display:flex;gap:12px;justify-content:center;"><button onclick="document.getElementById('admin-approval-popup').remove();switchTab('approvals');" style="padding:13px 28px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:none;border-radius:12px;cursor:pointer;font-size:14px;font-weight:800;font-family:inherit;">👆 Review Now</button><button onclick="document.getElementById('admin-approval-popup').remove();" style="padding:13px 24px;background:rgba(255,255,255,.08);color:#94a3b8;border:1.5px solid rgba(255,255,255,.12);border-radius:12px;cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;">Later</button></div></div>`;
+  document.body.appendChild(popup);
+}
+
+// ============================================================
+// EXPORT PDF
+// ============================================================
+function exportPDF(section){
+  const titles={dashboard:'Dashboard Overview',dispensers:'Dispensers',manual:'Manual Test Setups',automation:'Automation Test Setups'};
+  const title=titles[section]||section;let contentHTML='';const now=new Date().toLocaleString('en-IN');
+  if(section==='dashboard'){const grid=document.getElementById('stat3d-grid');const chart=document.querySelector('#tab-dashboard .card:nth-child(2)');const tbl=document.querySelector('#tab-dashboard .card:last-child');contentHTML=(grid?grid.outerHTML:'')+(chart?chart.outerHTML:'')+(tbl?tbl.outerHTML:'');}
+  else if(section==='dispensers'){const tbl=document.getElementById('disp-table');contentHTML=tbl?tbl.outerHTML:'<p>No data</p>';}
+  else if(section==='manual'){const cont=document.getElementById('manual-platform-'+APP.currentManualPlatform);contentHTML=cont?cont.innerHTML:'<p>No data</p>';}
+  else if(section==='automation'){const cont=document.getElementById('auto-platform-'+APP.currentAutoPlatform);contentHTML=cont?cont.innerHTML:'<p>No data</p>';}
+  const win=window.open('','_blank','width=900,height=700');
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"/><title>${title} — SQA-Smart Tracker</title><style>*{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif;}body{background:#fff;color:#0f172a;padding:32px;}.pdf-header{display:flex;justify-content:space-between;padding-bottom:20px;border-bottom:2.5px solid #6366f1;margin-bottom:28px;}.pdf-logo{display:flex;align-items:center;gap:14px;}.pdf-logo-icon{width:48px;height:48px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;}.pdf-logo h1{font-size:18px;font-weight:800;}.pdf-meta{text-align:right;font-size:11px;color:#64748b;}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px;}th{background:#f1f5f9;padding:10px 14px;text-align:left;font-weight:700;font-size:10px;text-transform:uppercase;color:#475569;border-bottom:2px solid #e2e8f0;}td{padding:10px 14px;border-bottom:1px solid #f1f5f9;}.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;}.stat3d-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px;}.stat3d-card{border-radius:16px;padding:18px;color:#fff;overflow:hidden;min-height:120px;}.s3-label{font-size:10px;font-weight:700;text-transform:uppercase;color:rgba(255,255,255,.7);margin-bottom:8px;}.s3-val{font-size:38px;font-weight:900;color:#fff;line-height:1;}.s3-total{background:linear-gradient(135deg,#1e3a8a,#2563eb);}.s3-idle{background:linear-gradient(135deg,#065f46,#10b981);}.s3-testing{background:linear-gradient(135deg,#1e40af,#3b82f6);}.s3-maintenance{background:linear-gradient(135deg,#92400e,#f59e0b);}.s3-handedover{background:linear-gradient(135deg,#5b21b6,#8b5cf6);}.s3-scrap{background:linear-gradient(135deg,#991b1b,#ef4444);}.s3-manual{background:linear-gradient(135deg,#9a3412,#f97316);}.s3-automation{background:linear-gradient(135deg,#134e4a,#14b8a6);}.s3-icon-bg,.s3-shimmer,.s3-glow,.s3-glow2,.s3-bar-wrap,.s3-click-hint,.s3-corner,.s3-rank{display:none;}.setup-list-card{border:1.5px solid #e2e8f0;border-radius:12px;padding:14px 18px;margin-bottom:10px;display:flex;align-items:flex-start;gap:14px;}.slc-num{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0;}.slc-actions,.filter-bar,.add-new-btn,.back-btn,.edit-btn,.del-btn,.detail-btn,.tb-btn{display:none!important;}.badge-idle{background:#d1fae5;color:#065f46;}.badge-testing{background:#dbeafe;color:#1e40af;}.badge-maintenance{background:#fef9c3;color:#78350f;}.badge-handedover{background:#ede9fe;color:#4c1d95;}.badge-scrap{background:#fee2e2;color:#7f1d1d;}.pulse{display:none;}@media print{body{padding:16px;}}</style></head><body><div class="pdf-header"><div class="pdf-logo"><div class="pdf-logo-icon">⚡</div><div><h1>SQA-Smart Tracker</h1><p>Management System</p></div></div><div class="pdf-meta"><div style="font-size:14px;font-weight:700;color:#6366f1;">${title}</div><div>Generated: ${now}</div><div>User: ${APP.currentUser?APP.currentUser.name:'—'}</div></div></div>${contentHTML}<div style="margin-top:40px;padding-top:16px;border-top:1.5px solid #e2e8f0;text-align:center;font-size:10px;color:#94a3b8;">SQA-Smart Tracker &nbsp;·&nbsp; Confidential &nbsp;·&nbsp; Printed ${now}</div><script>window.onload=function(){window.print();};<\/script></body></html>`);
+  win.document.close();
+}
+
+// ============================================================
+// CLOCK
+// ============================================================
+function updateClock(){document.getElementById('clock').textContent=new Date().toLocaleString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+
+// ============================================================
+// PARTICLES
+// ============================================================
+function createParticles(){
+  const container=document.getElementById('particles');
+  const colors=['rgba(99,102,241,.8)','rgba(139,92,246,.8)','rgba(236,72,153,.8)','rgba(20,184,166,.8)','rgba(245,158,11,.8)','rgba(59,130,246,.8)'];
+  for(let i=0;i<50;i++){
+    const p=document.createElement('div');p.className='particle';
+    p.style.left=Math.random()*100+'%';p.style.animationDuration=(7+Math.random()*16)+'s';p.style.animationDelay=(-Math.random()*24)+'s';
+    const size=1.5+Math.random()*4;p.style.width=p.style.height=size+'px';
+    p.style.opacity=Math.random()*.8+.2;p.style.background=colors[Math.floor(Math.random()*colors.length)];
+    p.style.boxShadow='0 0 '+(size*3)+'px '+colors[Math.floor(Math.random()*colors.length)];
+    container.appendChild(p);
+  }
+}
+
+// ============================================================
+// BOOT
+// ============================================================
+init();
+</script>
+</body>
+</html>
